@@ -198,7 +198,7 @@ export function Scene() {
       className="scene"
       camera={{ position: [0, 0, 6.2], fov: 45 }}
       gl={{ antialias: true, alpha: true }}
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
     >
       <Rig />
       {/*

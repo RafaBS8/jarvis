@@ -8,6 +8,9 @@
  *
  * Pass --writes to allow JARVIS to take real actions (drive the phone, the
  * browser, send things): `npm start -- --writes`.
+ *
+ * Pass --open to open the interface in your browser automatically:
+ * `npm start -- --open` (start.bat on Windows does this for you).
  */
 
 import { spawn } from 'node:child_process'
@@ -45,6 +48,9 @@ function vendorWasm() {
 }
 
 const writes = process.argv.includes('--writes')
+// --open: open the interface in the browser once the dev server is up (used by
+// start.bat). Set BROWSER=chrome to pick Chrome rather than the default browser.
+const openBrowser = process.argv.includes('--open')
 
 // A dim label per process, so the interleaved logs stay readable.
 const paint = (tag, colour) => (line) =>
@@ -117,7 +123,7 @@ console.log('\nJ.A.R.V.I.S. starting — the brain and the face.\n')
 run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 // npm is a shell script on most systems; call the vite binary directly so we do
 // not need shell:true (which would break the argument handling above).
-run('face', process.execPath, ['node_modules/vite/bin/vite.js'], '35', {})
+run('face', process.execPath, ['node_modules/vite/bin/vite.js', ...(openBrowser ? ['--open'] : [])], '35', {})
 
 console.log(
   '\nWhen it says the dev server is ready, open the URL it prints in Chrome,\n' +

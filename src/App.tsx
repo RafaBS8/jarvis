@@ -699,6 +699,14 @@ export default function App() {
 
   return (
     <>
+      {/* Retro synthwave backdrop behind the 3D scene. Pure CSS (see
+          .retro-sky in index.css); delete this line to go back to plain black. */}
+      <div className="retro-sky" aria-hidden="true">
+        <div className="retro-sun" />
+        <div className="retro-floor">
+          <div className="retro-grid" />
+        </div>
+      </div>
       <Scene />
       <Hud />
       <Boot />
