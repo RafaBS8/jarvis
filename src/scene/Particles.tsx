@@ -97,7 +97,7 @@ export function Particles({ drive }: { drive: Drive }) {
       uTime: { value: 0 },
       uLevel: { value: 0 },
       uSize: { value: 3.4 },
-      uColor: { value: new THREE.Color('#ff2a6d') },
+      uColor: { value: new THREE.Color('#ffde00') },
       uIntensity: { value: 1 },
     }),
     [],
