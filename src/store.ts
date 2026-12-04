@@ -417,16 +417,16 @@ export const useStore = create<State>((set) => ({
 
 /** Colour identity per phase — shared by the 3D scene and the 2D HUD. */
 export const phaseColor: Record<Phase, string> = {
-  // Retro synthwave palette: neon pink at rest, cyan when listening, amber
-  // while thinking, violet for tools and mint green while speaking.
-  offline: '#4a1a5c',
-  boot: '#ff2a6d',
-  dormant: '#ff3d9a',
-  waking: '#ff71ce',
-  listening: '#01cdfe',
-  thinking: '#ffb000',
-  tooling: '#b967ff',
-  speaking: '#05ffa1',
+  // Retro 8-bit arcade palette: yellow at rest, cyan when listening, orange
+  // while thinking, pink for tools and green while speaking.
+  offline: '#4a4200',
+  boot: '#ff3df0',
+  dormant: '#ffde00',
+  waking: '#fff27a',
+  listening: '#00e5ff',
+  thinking: '#ff8c00',
+  tooling: '#ff3df0',
+  speaking: '#39ff14',
 }
 
 /**
