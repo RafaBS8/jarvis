@@ -51,6 +51,8 @@ npm start          # runs the brain and the face together
 
 Then open the URL it prints (http://localhost:5173) in **Chrome**, click **INITIALISE**, and say **“Hey Jarvis”**.
 
+On Windows you can skip all of that: double-click **`start.bat`**. It installs on the first run, starts Jarvis and opens Chrome for you. Optional settings (model, effort, debug) are at the top of the file.
+
 Prefer two terminals? Run them separately instead:
 
 ```bash
