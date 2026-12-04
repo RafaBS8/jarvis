@@ -908,15 +908,6 @@ kbd {
   color: #ffde00;
 }
 
-.ignition-ring {
-  position: absolute;
-  width: 240px;
-  height: 240px;
-  border: 1px solid rgba(255, 222, 0, 0.28);
-  border-top-color: rgba(255, 222, 0, 0.9);
-  border-radius: 50%;
-}
-
 .ignition-label {
   display: flex;
   flex-direction: column;
@@ -954,154 +945,81 @@ kbd {
   overflow: hidden;
 }
 
-/* -- beat 1: the status bar -------------------------------------------- */
+/* The 8-bit arcade boot (src/ui/Boot.tsx). Every animation here moves in
+   hard steps rather than smooth tweens, like old arcade hardware. */
 
-.boot-bar {
+.arc-rom {
   position: absolute;
-  top: 12%;
-  left: 0;
-  right: 0;
-  padding: 0 min(9vw, 140px);
-  transition: opacity 0.6s ease, filter 0.6s ease;
-}
-.boot-bar-dim { opacity: 0.28; filter: blur(0.6px); }
-
-.boot-bar-frame {
-  position: relative;
-  border-top: 1.5px solid var(--accent);
-  border-bottom: 1.5px solid var(--accent);
-  padding: 14px 26px 12px;
-  clip-path: polygon(3% 0, 97% 0, 100% 42%, 97% 100%, 3% 100%, 0 42%);
-  box-shadow:
-    inset 0 0 40px color-mix(in srgb, var(--accent) 12%, transparent),
-    0 0 30px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.boot-bar-title {
-  display: inline-flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: clamp(18px, 3.4vw, 40px);
-  font-weight: 300;
-  letter-spacing: 0.14em;
+  top: 14%;
+  left: min(9vw, 140px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 12px;
   color: var(--text);
-  text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 60%, transparent);
 }
-.boot-dots { opacity: 0.6; margin: 0 0.2em; }
-.boot-cursor {
+
+.arc-cursor {
   display: inline-block;
-  width: 0.6em;
-  height: 1.05em;
-  margin-left: 0.15em;
+  width: 12px;
+  height: 14px;
   background: var(--accent);
-  animation: bootBlink 0.7s steps(1) infinite;
-}
-@keyframes bootBlink { 50% { opacity: 0 } }
-
-.boot-seg { display: flex; gap: 3px; margin-top: 12px; }
-.boot-seg-cell {
-  flex: 1;
-  height: 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  transition: background 0.12s ease, box-shadow 0.12s ease;
-}
-.boot-seg-cell[data-on='1'] {
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
+  animation: arcBlink 0.5s steps(1) infinite;
 }
 
-.boot-log {
-  margin-top: 14px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.9;
-  letter-spacing: 0.06em;
-  opacity: 0.6;
-}
-.boot-log-line { animation: bootLogIn 0.25s ease both; }
-.boot-log-line::before { content: '\203a  '; opacity: 0.5; }
-@keyframes bootLogIn { from { opacity: 0; transform: translateX(-8px) } }
-
-/* -- beats 2-4: the centre stage --------------------------------------- */
-
-.boot-stage {
+.arc-center {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-}
-.boot-rings,
-.boot-suit,
-.boot-reactor {
-  width: min(58vmin, 520px);
-  height: min(58vmin, 520px);
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
 }
 
-.boot-ring {
-  fill: none;
-  stroke: var(--accent);
-  opacity: 0.8;
-  transform-box: fill-box;
-  transform-origin: center;
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 50%, transparent));
-}
-.boot-name {
-  fill: var(--text);
-  font-family: var(--font-big);
-  font-size: 16px;
-  text-anchor: middle;
-  dominant-baseline: middle;
+.arc-logo {
+  font-size: clamp(24px, 4.4vw, 52px);
+  letter-spacing: 0.08em;
+  color: var(--logo);
+  text-shadow: 5px 5px 0 var(--logo-shadow);
+  animation: arcDrop 0.4s steps(4) both;
 }
 
-.boot-wire {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.4;
-  opacity: 0.9;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 55%, transparent));
+.arc-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 3px solid var(--accent);
 }
-.boot-wire-dim { opacity: 0.4; stroke-width: 1; }
-.boot-suit-fig { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 40%, transparent)); }
-.boot-tag {
-  fill: var(--accent);
-  opacity: 0.55;
-  font-family: var(--font-mono);
+.arc-cell {
+  width: 18px;
+  height: 18px;
+  background: transparent;
+}
+.arc-cell[data-on='1'] { background: var(--accent); }
+
+.arc-ready {
+  font-size: 22px;
+  color: var(--accent);
+  animation: arcBlink 0.4s steps(1) infinite;
+}
+
+.arc-credit {
+  position: absolute;
+  bottom: 9%;
   font-size: 9px;
-  letter-spacing: 0.14em;
-  text-anchor: middle;
+  color: var(--text);
+  opacity: 0.6;
 }
 
-.boot-r-seg {
-  stroke: color-mix(in srgb, var(--accent) 30%, transparent);
-  stroke-width: 8;
+@keyframes arcBlink { 50% { opacity: 0 } }
+@keyframes arcDrop {
+  from { transform: translateY(-60px); opacity: 0 }
+  to   { transform: translateY(0); opacity: 1 }
 }
-.boot-r-on { stroke: var(--text); filter: drop-shadow(0 0 8px var(--accent)); }
-.boot-r-ring {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  opacity: calc(0.3 + var(--glow) * 0.6);
-}
-.boot-r-ring-in { stroke-width: 1.5; opacity: calc(0.2 + var(--glow) * 0.5); }
-.boot-r-tri {
-  fill: color-mix(in srgb, var(--accent) calc(var(--glow) * 45%), transparent);
-  stroke: var(--text);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 calc(var(--glow) * 26px) var(--accent));
-}
-.boot-r-tri-in {
-  fill: color-mix(in srgb, var(--text) calc(var(--glow) * 60%), transparent);
-  stroke: none;
-}
-.boot-r-v {
-  fill: none;
-  stroke: #10102a;
-  stroke-width: 3.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  opacity: var(--glow);
+
+@media (prefers-reduced-motion: reduce) {
+  .arc-logo, .arc-ready, .arc-cursor { animation: none }
 }
 
 @media (max-width: 900px) {
@@ -1969,20 +1887,12 @@ kbd {
   .hands-live::before { animation: none }
 }
 
-/* Spun in CSS, deliberately. Under framer this was an infinitely repeating
-   animation, and AnimatePresence will not unmount a subtree whose animations
-   never end — which left the whole ignition overlay on top of the interface
-   for the entire session, swallowing every click and every pinch. */
-.ignition-ring { animation: ignitionSpin 18s linear infinite }
-
-@keyframes ignitionSpin {
-  from { transform: rotate(0deg) }
-  to   { transform: rotate(360deg) }
-}
-
+/* PRESS START blinks in hard steps, arcade-style. Plain CSS on purpose:
+   see the note in Ignition.tsx about framer animations that never end. */
+.ignition-word { animation: arcBlink 1s steps(1) infinite }
 
 @media (prefers-reduced-motion: reduce) {
-  .ignition-ring { animation: none }
+  .ignition-word { animation: none }
 }
 
 /* The live camera inside a blade. Mirrored, because a person expects their own

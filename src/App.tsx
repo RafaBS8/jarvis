@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Scene } from './scene/Scene'
 import { Hud } from './ui/Hud'
-import { Boot } from './ui/Boot'
+import { Boot, BOOT_MS } from './ui/Boot'
 import { Ignition } from './ui/Ignition'
 import { Diagnostics } from './ui/Diagnostics'
 import { useStore } from './store'
@@ -487,11 +487,9 @@ export default function App() {
       }, 200)
     }
 
-    // Long enough for the four-beat start-up sequence in Boot.tsx to play —
-    // status bar, rings, suit schematic, reactor power-up — before the live
-    // interface takes over. Kept a touch under the boot cue so the music is
-    // still rising as the reactor lands.
-    await new Promise((r) => setTimeout(r, 9200)) // boot sequence
+    // Long enough for the short arcade start-up screen in Boot.tsx to play
+    // (ROM check, logo, READY!) before the live interface takes over.
+    await new Promise((r) => setTimeout(r, BOOT_MS)) // boot sequence
     await warming
     store.getState().setConnected(connectedLabels())
 
