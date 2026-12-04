@@ -24,6 +24,18 @@ rem Browser to open (chrome, msedge or firefox):
 set BROWSER=chrome
 rem ------------------------------------------------------------------
 
+rem start.bat has to live inside the Jarvis folder, next to package.json.
+if not exist "package.json" (
+  echo.
+  echo  start.bat is not inside the Jarvis folder.
+  echo  It is running from: %CD%
+  echo  Move start.bat into your jarvis folder, the one that has package.json
+  echo  and the src folder in it, and double-click it there.
+  echo.
+  pause
+  exit /b 1
+)
+
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
@@ -47,6 +59,17 @@ if not exist "node_modules\" (
   )
 )
 
+rem Jarvis may already be running in another window (port 8787 busy).
+netstat -ano | findstr /r /c:":8787 .*LISTENING" >nul
+if not errorlevel 1 (
+  echo.
+  echo  Jarvis already seems to be running in another window.
+  echo  Close that window first, or just use it: http://localhost:5173
+  echo.
+  pause
+  exit /b 1
+)
+
 echo.
 echo  Starting Jarvis. Chrome will open by itself in a few seconds.
 echo  Close this window, or press Ctrl+C, to stop Jarvis.
@@ -54,5 +77,6 @@ echo.
 call npm start -- --open
 
 echo.
-echo  Jarvis has stopped.
+echo  Jarvis has stopped. If that was not you, the reason is in the lines above.
+echo  Take a screenshot of this window if you need help.
 pause
