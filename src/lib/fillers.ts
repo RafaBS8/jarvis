@@ -17,8 +17,12 @@
  *     so it goes at the end, and only sometimes.
  */
 
+import { LANG } from '../config'
+
+const ES = LANG === 'es'
+
 /** Said as soon as the first tool fires, before any answer exists. */
-const WORKING = [
+const WORKING_EN = [
   'Working on it, sir.',
   'Compiling.',
   'Retrieving.',
@@ -30,7 +34,7 @@ const WORKING = [
 ]
 
 /** Acknowledging an order where no tool is involved. */
-const ACKNOWLEDGE = [
+const ACKNOWLEDGE_EN = [
   'As you wish, sir.',
   'Very good, sir.',
   'Certainly.',
@@ -40,13 +44,43 @@ const ACKNOWLEDGE = [
 ]
 
 /** Answering to his name, before the user has said what they want. */
-const ATTENTION = [
+const ATTENTION_EN = [
   'Yes, sir?',
   'Sir?',
   'At your service, sir.',
   'Standing by.',
   'Awake, sir.',
 ]
+
+/**
+ * The same lines in Spanish from Spain, keeping his grammar: bare gerunds for
+ * work in progress, usted, "señor" at the end and only sometimes.
+ */
+const WORKING_ES = [
+  'En ello, señor.',
+  'Compilando.',
+  'Recuperando.',
+  'Consultando el archivo.',
+  'Cotejando.',
+  'Ejecutando la consulta.',
+  'Buscando.',
+  'En curso.',
+]
+
+const ACKNOWLEDGE_ES = [
+  'Como desee, señor.',
+  'Muy bien, señor.',
+  'Desde luego.',
+  'Entendido.',
+  'Considérelo hecho.',
+  'Enseguida, señor.',
+]
+
+const ATTENTION_ES = ['¿Sí, señor?', '¿Señor?', 'A su servicio, señor.', 'Le escucho.', 'Despierto, señor.']
+
+const WORKING = ES ? WORKING_ES : WORKING_EN
+const ACKNOWLEDGE = ES ? ACKNOWLEDGE_ES : ACKNOWLEDGE_EN
+const ATTENTION = ES ? ATTENTION_ES : ATTENTION_EN
 
 /**
  * Avoids repeating the same phrase twice running, which is what makes canned
@@ -89,62 +123,74 @@ type Rule = {
   /** Matched against the tool segment, or the whole name for a built-in. */
   tool?: RegExp
   lines: string[]
+  /** The same lines in Spanish. */
+  es: string[]
 }
 
 const FOOTAGE = ['Assembling the footage.', 'Rendering the sequence.']
+const FOOTAGE_ES = ['Montando las imágenes.', 'Renderizando la secuencia.']
 
 const BY_TOOL: Rule[] = [
   // Video sits above image because higgsfield and palmier both do either, so
   // the verb in the tool name is the only thing separating them — a rule on the
   // server alone would send every generate_video to "Rendering."
-  { tool: /video|footage|\bclip\b|\breel\b|talking_head/, lines: FOOTAGE },
+  { tool: /video|footage|\bclip\b|\breel\b|talking_head/, lines: FOOTAGE, es: FOOTAGE_ES },
   {
     server: /higgsfield|openrouter-image|dalle|flux|midjourney/,
     tool: /image|photo|thumbnail|render|upscale|seedream/,
     lines: ['Rendering.', 'Composing it now.'],
+    es: ['Renderizando.', 'Componiéndolo.'],
   },
   // The editors, once the two rules that read the verb have had their turn.
-  { server: /palmier|heygen|runway|descript/, lines: FOOTAGE },
+  { server: /palmier|heygen|runway|descript/, lines: FOOTAGE, es: FOOTAGE_ES },
   {
     server: /playwright|puppeteer|browserbase|chrome/,
     tool: /\bbrowser\b|navigate/,
     lines: ['Opening the browser.', 'Navigating.'],
+    es: ['Abriendo el navegador.', 'Navegando.'],
   },
   {
     server: /android|\badb\b|simulator/,
     tool: /\bdevice\b|\bapk\b|\bphone\b/,
     lines: ['Reaching the device.', 'Connecting to your phone.'],
+    es: ['Conectando con el dispositivo.', 'Conectando con su teléfono.'],
   },
   {
     server: /gmail|\bmail\b/,
     tool: /gmail|\bmail\b|email|inbox/,
     lines: ['Checking your mail.', 'Reading the inbox.'],
+    es: ['Revisando su correo.', 'Leyendo la bandeja de entrada.'],
   },
   // Calendar keys off "calendar" alone. "event" used to live here, which is how
   // a Mixpanel event query came out as "Checking your calendar."
   {
     tool: /calendar|\bdiary\b|\bmeeting\b/,
     lines: ['Checking your calendar.', 'Consulting the diary.'],
+    es: ['Revisando su agenda.', 'Consultando el calendario.'],
   },
   {
     server: /elevenlabs|openai-tts/,
     tool: /speech|\bvoice\b|\btts\b|text_to_sound/,
     lines: ['Synthesising.', 'Working on it, sir.'],
+    es: ['Sintetizando.', 'En ello, señor.'],
   },
   {
     server: /spotify|sonos/,
     tool: /\bplay\b|\bmusic\b|playlist|\btrack\b/,
     lines: ['Queuing it up.', 'Putting it on.'],
+    es: ['Poniéndolo en cola.', 'Poniéndolo.'],
   },
   {
     server: /^home|homeassistant|\bhue\b|\bhass\b/,
     tool: /\blights?\b|thermostat|\bdimmer\b/,
     lines: ['Adjusting it now.', 'Seeing to it, sir.'],
+    es: ['Ajustándolo.', 'Me ocupo de ello, señor.'],
   },
   {
     server: /github|linear|jira|sentry/,
     tool: /\brepo\b|repository|\bissues?\b|pull_request|\bcommit\b/,
     lines: ['Checking the repository.', 'Consulting the tracker.'],
+    es: ['Revisando el repositorio.', 'Consultando las incidencias.'],
   },
   // Also where the anonymously named analytics servers land — theirs are bare
   // UUIDs, so only the tool half says anything: Get-Report, Get-Events,
@@ -154,15 +200,17 @@ const BY_TOOL: Rule[] = [
     server: /mixpanel|clarity|posthog|amplitude/,
     tool: /analytic|\bmetrics?\b|\breports?\b|\bevents?\b|cohort|funnel|dashboard|\bquery\b/,
     lines: ['Running the query.', 'Pulling the figures.'],
+    es: ['Ejecutando la consulta.', 'Obteniendo las cifras.'],
   },
   {
     server: /\bexa\b|serper|serpapi|perplexity|tavily|brave/,
     tool: /search|\bweb\b|\bfetch\b|crawl|research/,
     lines: ['Searching.', 'Consulting the record.'],
+    es: ['Buscando.', 'Consultando los registros.'],
   },
 ]
 
-const pickers = BY_TOOL.map((r) => ({ ...r, pick: makePicker(r.lines) }))
+const pickers = BY_TOOL.map((r) => ({ ...r, pick: makePicker(ES ? r.es : r.lines) }))
 
 /**
  * `mcp__<server>__<tool>`, split on the first separator so tool names keep

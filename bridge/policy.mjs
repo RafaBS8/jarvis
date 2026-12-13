@@ -153,6 +153,11 @@ export function decideTool(name, allowWrites = false) {
     // indicator the user can see for as long as it is live.
     if (server === 'jarvis_eyes') return true
 
+    // Notes to self, in JARVIS's own folder. Not held behind allowWrites: the
+    // file is his, it is plain text you can open, and without it he forgets
+    // you every time the page reloads.
+    if (server === 'jarvis_memory') return true
+
     const tool = mcpToolOf(name)
     if (EFFECTFUL_VERB.test(tool) && !VETO_EXEMPT.has(`${server}__${tool}`)) {
       return allowWrites

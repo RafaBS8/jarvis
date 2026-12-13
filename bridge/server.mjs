@@ -21,6 +21,7 @@ import { displayServer } from './panels.mjs'
 import { uiServer } from './ui.mjs'
 import { chromeAvailable, chromeServer } from './chrome.mjs'
 import { visionServer } from './vision.mjs'
+import { memoryServer, memoryStore } from './memory.mjs'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
@@ -174,10 +175,12 @@ const DISABLED = new Set(
 )
 
 /**
- * The orchestrator model. Override with JARVIS_MODEL to trade quality for pace
- * — claude-sonnet-5 is noticeably snappier on camera if Opus feels slow.
+ * The orchestrator model. Sonnet by default: a voice assistant is judged on how
+ * soon it answers, and Sonnet answers noticeably sooner than Opus. The alias
+ * follows the newest Sonnet. Set JARVIS_MODEL=opus when quality matters more
+ * than pace.
  */
-const MODEL = process.env.JARVIS_MODEL ?? 'claude-opus-5'
+const MODEL = process.env.JARVIS_MODEL?.trim() || 'sonnet'
 
 /**
  * How hard the model thinks before answering.
@@ -194,7 +197,7 @@ const MODEL = process.env.JARVIS_MODEL ?? 'claude-opus-5'
  * matters more than pace; drop back to 'low' when filming and every second of
  * dead air shows.
  */
-const EFFORT = process.env.JARVIS_EFFORT ?? 'high'
+const EFFORT = process.env.JARVIS_EFFORT?.trim() || 'medium'
 
 /**
  * Every MCP server Claude Code has configured, read out of its own config.
@@ -271,6 +274,24 @@ const ACCOUNT_CONNECTORS = process.env.JARVIS_ACCOUNT_CONNECTORS === '1'
  * this process's write setting once, so everything below reads as before.
  */
 const decideTool = (name) => decidePolicy(name, ALLOW_WRITES)
+
+/**
+ * Notes and the recent conversation, carried between sessions. See memory.mjs.
+ * Off with JARVIS_DISABLE=memory.
+ */
+const MEMORY = DISABLED.has('memory')
+  ? null
+  : memoryStore({
+      dir: resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), '.jarvis')),
+    })
+
+/**
+ * The language JARVIS listens and speaks in. JARVIS_LANG=es for Spanish;
+ * anything else, or nothing, is English. The page reads the same setting
+ * (start.mjs hands it over as VITE_JARVIS_LANG) to pick the recogniser and the
+ * voice; this side only has to make the model answer in it.
+ */
+const LANG = /^(es|spa|spanish|espa)/i.test(process.env.JARVIS_LANG?.trim() ?? '') ? 'es' : 'en'
 
 /**
  * The agent's working directory, and the only folder its file tools may use
@@ -481,8 +502,21 @@ const PROMPT_TOOLS = `Using tools:
 - If a tool fails or isn't connected, one plain sentence saying so.
 - If you don't know, say you don't know.`
 
+const PROMPT_SPANISH = `LANGUAGE. Speak only Spanish from Spain (castellano), whatever language a web
+page or tool gives you, unless the user asks for another. Every rule above still
+holds, carried over:
+- "Sir" is "señor", in the same positions and with the same meaning.
+- Address the user as usted, never tú: "¿Desea que lo abra, señor?"
+- "I'm afraid" is "Me temo que"; "Very good, sir" is "Muy bien, señor"; "Shall I"
+  is "¿Desea que…?". Never "vale", never "genial", never "claro que sí".
+- Numbers, dates and times as they are said in Spain: "las ocho y cuarto",
+  "el uno de agosto".
+
+`
+
 const SYSTEM_PROMPT = [
   PROMPT_CORE,
+  LANG === 'es' ? PROMPT_SPANISH : '',
   PROMPT_BLADES,
   DISABLED.has('interface') ? '' : PROMPT_INTERFACE,
   DISABLED.has('browser') ? '' : PROMPT_BROWSER,
@@ -1086,7 +1120,7 @@ if (!LOOPBACK) {
 console.log(
   `[jarvis] speech ${elevenKey() ? 'via ElevenLabs (key from MCP config)' : 'using browser fallback voice'}`,
 )
-console.log(`[jarvis] model ${MODEL} · effort ${EFFORT}`)
+console.log(`[jarvis] model ${MODEL} · effort ${EFFORT} · language ${LANG} · memory ${MEMORY ? 'on' : 'off'}`)
 console.log(
   `[jarvis] MCP servers from config: ${Object.keys(MCP_SERVERS).join(', ') || 'none'}` +
     (ACCOUNT_CONNECTORS ? ' · account connectors ON' : ' · account connectors off'),
@@ -1171,6 +1205,8 @@ wss.on('connection', (socket) => {
    * listener over there has already heard.
    */
   let answering = null
+  /** The text of the question being answered, for the memory of this conversation. */
+  let asked = null
   const sendTurn = (msg) => send({ ...msg, ask: answering })
 
   /**
@@ -1278,6 +1314,9 @@ wss.on('connection', (socket) => {
     // interface is the interface talking about itself, not work being done for
     // the user, and the badge would be describing the very thing they can see.
     if (name.startsWith('mcp__jarvis_ui__')) return
+    // Remembering is a note to self, done in an instant; a badge and a
+    // "working on it" for it would be louder than the thing itself.
+    if (name.startsWith('mcp__jarvis_memory__')) return
     if (decideTool(name)) return sendTurn({ type: 'tool', name })
     if (id) heldTools.set(id, name)
   }
@@ -1318,12 +1357,17 @@ wss.on('connection', (socket) => {
           : { jarvis_chrome: chromeServer({ allowWrites: ALLOW_WRITES }) }),
         // The camera, which unlike everything else here has to ask and wait.
         ...(DISABLED.has('camera') ? {} : { jarvis_eyes: visionServer(ask) }),
+        // Notes kept between conversations, in ~/.jarvis/notes.md.
+        ...(MEMORY ? { jarvis_memory: memoryServer(MEMORY) } : {}),
       },
       // A plain system prompt, not the claude_code preset. The preset is
       // tuned for a coding agent — verbose, file-oriented, and a large chunk
       // of input tokens on every turn. Replacing it makes the persona stick,
       // keeps answers short enough to speak, and cuts cost per turn.
-      systemPrompt: SYSTEM_PROMPT,
+      //
+      // Memory is read now, per connection, so a reconnect sees the notes and
+      // the conversation as they stand at this moment.
+      systemPrompt: MEMORY ? SYSTEM_PROMPT + '\n\n' + MEMORY.promptSection() : SYSTEM_PROMPT,
       // Run from JARVIS's own workspace rather than the home directory. MCP
       // discovery does not depend on it — settingSources is empty and the
       // servers are passed in explicitly above — and file tools resolve
@@ -1473,6 +1517,15 @@ wss.on('connection', (socket) => {
             // nothing to say — the HUD stops spinning and JARVIS stands there
             // silent. Say what happened instead.
             if (msg.subtype === 'success') {
+              // Kept so a reconnect can carry on from here. A failed or
+              // interrupted turn has no answer worth carrying.
+              if (MEMORY && asked && msg.result) {
+                try {
+                  MEMORY.record(asked, msg.result)
+                } catch (err) {
+                  console.error('[jarvis] could not save the conversation:', err?.message ?? err)
+                }
+              }
               sendTurn({
                 type: 'done',
                 text: msg.result ?? '',
@@ -1559,6 +1612,7 @@ wss.on('connection', (socket) => {
       const id = typeof msg.id === 'string' ? msg.id : null
       void settling.then(() => {
         answering = id
+        asked = text
         if (deliver) {
           const resolve = deliver
           deliver = null
