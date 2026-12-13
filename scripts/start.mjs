@@ -15,7 +15,54 @@
 
 import { spawn } from 'node:child_process'
 import process from 'node:process'
-import { cpSync, existsSync, mkdirSync } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, mkdirSync } from 'node:fs'
+import { resolve as resolvePath } from 'node:path'
+
+/**
+ * A copy of everything on screen, in a file.
+ *
+ * When the window is closed, or Jarvis stops on its own, whatever it printed
+ * is gone with it, and "it starts and then stops" is all anyone has to go on.
+ * Set JARVIS_LOG_FILE (start.bat does) and every line from the launcher, the
+ * bridge and the face is also written there, without the colour codes, along
+ * with the time, the Node version and how each half exited. Overwritten on
+ * every start, so it always describes the last run.
+ */
+const LOG_FILE = process.env.JARVIS_LOG_FILE?.trim()
+let log = null
+if (LOG_FILE) {
+  try {
+    log = createWriteStream(resolvePath(LOG_FILE), { flags: 'w' })
+    log.on('error', () => {
+      log = null
+    })
+  } catch {
+    log = null
+  }
+}
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
+const toLog = (chunk) => {
+  if (log) log.write(String(chunk).replace(ANSI, ''))
+}
+for (const stream of [process.stdout, process.stderr]) {
+  const write = stream.write.bind(stream)
+  stream.write = (chunk, ...rest) => {
+    toLog(chunk)
+    return write(chunk, ...rest)
+  }
+}
+if (log) {
+  toLog(
+    `J.A.R.V.I.S. log, started ${new Date().toString()}\n` +
+      `Node ${process.version} on ${process.platform} ${process.arch}, folder ${process.cwd()}\n` +
+      `Model ${process.env.JARVIS_MODEL ?? '(default)'}, effort ${process.env.JARVIS_EFFORT ?? '(default)'}, language ${process.env.JARVIS_LANG ?? '(default)'}\n\n`,
+  )
+  process.on('uncaughtException', (err) => {
+    toLog(`\nlauncher crashed: ${err?.stack ?? err}\n`)
+    process.stderr.write(`launcher crashed: ${err?.message ?? err}\n`)
+    shutdown(1)
+  })
+}
 
 /**
  * Put MediaPipe's WebAssembly where the page can actually load it.
@@ -71,7 +118,12 @@ function run(name, command, args, colour, env) {
   })
   child.stdout.on('data', (d) => process.stdout.write(label(d) + '\n'))
   child.stderr.on('data', (d) => process.stderr.write(label(d) + '\n'))
-  child.on('exit', (code) => {
+  child.on('error', (err) => {
+    console.error(`${label(`could not start: ${err.message}`)}`)
+    shutdown(1)
+  })
+  child.on('exit', (code, signal) => {
+    if (signal) console.log(`${name} was stopped by ${signal}.`)
     // If either half dies the other is useless, so take the whole thing down
     // rather than leave a half-running app that looks alive but cannot answer.
     console.log(`\x1b[${colour}m${name}\x1b[0m exited (${code}); stopping the rest.`)
@@ -92,7 +144,10 @@ function shutdown(code) {
       /* already gone */
     }
   }
-  setTimeout(() => process.exit(code), 300)
+  setTimeout(() => {
+    if (log) log.end(() => process.exit(code))
+    else process.exit(code)
+  }, 300)
 }
 
 process.on('SIGINT', () => shutdown(0))
@@ -123,7 +178,10 @@ console.log('\nJ.A.R.V.I.S. starting — the brain and the face.\n')
 run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 // npm is a shell script on most systems; call the vite binary directly so we do
 // not need shell:true (which would break the argument handling above).
-run('face', process.execPath, ['node_modules/vite/bin/vite.js', ...(openBrowser ? ['--open'] : [])], '35', {})
+// The face only sees VITE_ variables, so the one language setting is handed to
+// both halves here: the bridge reads JARVIS_LANG, the page VITE_JARVIS_LANG.
+const faceEnv = process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}
+run('face', process.execPath, ['node_modules/vite/bin/vite.js', ...(openBrowser ? ['--open'] : [])], '35', faceEnv)
 
 console.log(
   '\nWhen it says the dev server is ready, open the URL it prints in Chrome,\n' +

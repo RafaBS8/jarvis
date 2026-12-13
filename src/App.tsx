@@ -31,7 +31,7 @@ import {
 } from './lib/brain'
 import { startAnalyser, micLevel } from './lib/audio'
 import { probeCapabilities } from './lib/capabilities'
-import { env } from './config'
+import { env, LANG } from './config'
 
 /**
  * The conversation.
@@ -458,7 +458,7 @@ export default function App() {
       } else if (state === 'reconnected') {
         store
           .getState()
-          .setError('Bridge reconnected. The previous conversation was not kept.')
+          .setError('Bridge reconnected. The last few exchanges were carried over.')
       }
     })
     const warming = warm().catch((err: Error) => s.setError(err.message))
@@ -596,7 +596,12 @@ export default function App() {
         silence()
         const demo = createSpeaker()
         speaker.current = demo
-        demo.say(`Voice set to ${name.replace(/\(.*?\)/g, '').trim()}. At your service, sir.`)
+        const shown = name.replace(/\(.*?\)/g, '').trim()
+        demo.say(
+          LANG === 'es'
+            ? `Voz cambiada a ${shown}. A su servicio, señor.`
+            : `Voice set to ${shown}. At your service, sir.`,
+        )
         void demo.end()
         return
       }
@@ -638,7 +643,11 @@ export default function App() {
         silence()
         const t = createSpeaker()
         speaker.current = t
-        t.say('Audio test. If you can hear this, speech output is working, sir.')
+        t.say(
+          LANG === 'es'
+            ? 'Prueba de audio. Si puede oír esto, la voz funciona, señor.'
+            : 'Audio test. If you can hear this, speech output is working, sir.',
+        )
         void t.end().then(() => {
           const d = (window as unknown as Record<string, Record<string, unknown>>).__tts
           console.info('[jarvis] audio test →', d)

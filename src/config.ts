@@ -75,6 +75,21 @@ export const BRIDGE_WS_URL = str(import.meta.env.VITE_BRIDGE_URL) ?? 'ws://local
 export const BRIDGE_HTTP_URL = BRIDGE_WS_URL.replace(/^ws/, 'http')
 
 /**
+ * The language he listens and speaks in. Set JARVIS_LANG=es in start.bat (the
+ * launcher hands it to the page as VITE_JARVIS_LANG) for Spanish from Spain;
+ * anything else is British English. The bridge reads the same setting to make
+ * the model answer in it.
+ */
+export const LANG: 'en' | 'es' = /^(es|spa|spanish|espa)/i.test(
+  str(import.meta.env.VITE_JARVIS_LANG) ?? '',
+)
+  ? 'es'
+  : 'en'
+
+/** The BCP-47 tag for the recogniser and the voice. */
+export const LOCALE = LANG === 'es' ? 'es-ES' : 'en-GB'
+
+/**
  * Speech output engine.
  *
  * false (default) — the browser's own speechSynthesis. Runs on-device, so
@@ -107,12 +122,12 @@ export const USE_ELEVENLABS = flag(
  *     quantisation often silently falls back to CPU on WebGPU, which is the
  *     likely cause.
  */
-export const TTS_ENGINE: 'kokoro' | 'system' = choice(
-  'VITE_TTS_ENGINE',
-  import.meta.env.VITE_TTS_ENGINE,
-  ['kokoro', 'system'] as const,
-  'system',
-)
+// Kokoro's voices here are all British English, so Spanish always uses the
+// system voice (or ElevenLabs, which speaks Spanish on its own).
+export const TTS_ENGINE: 'kokoro' | 'system' =
+  LANG === 'es'
+    ? 'system'
+    : choice('VITE_TTS_ENGINE', import.meta.env.VITE_TTS_ENGINE, ['kokoro', 'system'] as const, 'system')
 
 /**
  * Which Kokoro voice. All four are British male:

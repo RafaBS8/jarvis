@@ -11,17 +11,24 @@ cd /d "%~dp0"
 rem ---- Your settings (optional) ------------------------------------
 rem Remove "rem " at the start of a line to turn that setting on.
 
-rem Faster, cheaper model (default is Opus):
-rem set JARVIS_MODEL=sonnet
+rem Smarter but slower model (default is Sonnet, the quick one):
+rem set JARVIS_MODEL=opus
 
-rem How hard Claude thinks: low, medium or high (default high):
-rem set JARVIS_EFFORT=medium
+rem How hard Claude thinks: low, medium or high (default medium):
+rem set JARVIS_EFFORT=high
+
+rem Language Jarvis listens and speaks in: en (English, default) or es (Spanish):
+rem set JARVIS_LANG=es
 
 rem Extra logging when something goes wrong:
 rem set JARVIS_DEBUG=1
 
 rem Browser to open (chrome, msedge or firefox):
 set BROWSER=chrome
+
+rem Everything Jarvis prints is also saved here, so if it stops you can
+rem open this file and see why. It is replaced every time Jarvis starts.
+set JARVIS_LOG_FILE=jarvis-log.txt
 rem ------------------------------------------------------------------
 
 rem start.bat has to live inside the Jarvis folder, next to package.json.
@@ -76,7 +83,12 @@ echo  Close this window, or press Ctrl+C, to stop Jarvis.
 echo.
 call npm start -- --open
 
+set JARVIS_EXIT=%errorlevel%
 echo.
-echo  Jarvis has stopped. If that was not you, the reason is in the lines above.
-echo  Take a screenshot of this window if you need help.
+echo  Jarvis has stopped (exit code %JARVIS_EXIT%). If that was not you, the
+echo  reason is in the lines above, and everything is saved in:
+echo    %CD%\jarvis-log.txt
+echo  Send that file if you need help.
+>>jarvis-log.txt echo.
+>>jarvis-log.txt echo start.bat: npm start ended with exit code %JARVIS_EXIT% at %date% %time%
 pause

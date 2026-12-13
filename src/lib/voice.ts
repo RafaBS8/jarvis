@@ -1,4 +1,4 @@
-import { BRIDGE_HTTP_URL } from '../config'
+import { BRIDGE_HTTP_URL, LOCALE } from '../config'
 import { getMic } from './audio'
 import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
@@ -78,7 +78,9 @@ const WAKE_DEBOUNCE = 1500
  * indication why. Better a rare false wake than a name that does not answer.
  */
 const WAKE =
-  /\b(?:hey|hi|ok|okay|yo)?\s*(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv)\b(?!'s)/i
+  /\b(?:hey|hi|ok|okay|yo|oye|hola|eh)?\s*(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv|yarvis|llarvis|yarbis|jarbis|harvis|charvis)\b(?!'s)/i
+// The Spanish recogniser hears the English name as yarvis, llarvis, jarbis or
+// harvis about as often as it hears it right, so those wake him too.
 
 /** Everything after the wake phrase, which is usually the actual command. */
 function afterWake(text: string): string {
@@ -122,10 +124,15 @@ function afterWake(text: string): string {
  * a way a content-word list could never be, and none of them is a plausible
  * last word of a real request.
  */
-const CONTINUES =
+const CONTINUES_ES =
+  /\b(y|e|o|u|ni|pero|porque|pues|si|cuando|mientras|que|cual|quien|cuyo|a|al|de|del|en|con|por|para|sobre|entre|hacia|hasta|desde|sin|el|la|los|las|un|una|unos|unas|mi|mis|tu|tus|su|sus|nuestro|nuestra|es|son|era|fue|ser|estar|esta|está|hay|he|ha|han|puedes|puede|quiero|como|cómo|más|muy|tan|también|algún|alguna|cualquier)$/i
+
+const CONTINUES_EN =
   /\b(and|or|but|so|because|since|if|when|while|that|which|who|whose|to|of|in|on|at|by|for|with|from|about|into|onto|over|under|between|through|the|a|an|my|your|his|her|its|our|their|is|are|was|were|be|been|do|does|did|have|has|had|can|could|would|should|will|shall|might|must|like|than|then|as|very|really|just|some|any|all|both|either|neither)$/i
 
 /** Trailing punctuation a transcriber emits mid-thought. */
+const CONTINUES = LOCALE.startsWith('es') ? CONTINUES_ES : CONTINUES_EN
+
 const TRAILS = /[,;:–—-]$/
 
 /**
@@ -256,6 +263,9 @@ function makeAssembler(h: {
 
 const norm = (s: string) =>
   s
+    // Accents off first, or "cuántos" would be split into "cu" and "ntos".
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9' ]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -267,7 +277,7 @@ const norm = (s: string) =>
  * would be the single most infuriating failure this file could have.
  */
 const OVERRIDE =
-  /\b(stop|wait|jarvis|cancel|enough|quiet|hold on|shut up|never ?mind|forget it|no)\b/i
+  /\b(stop|wait|jarvis|cancel|enough|quiet|hold on|shut up|never ?mind|forget it|no|para ya|párate|parate|espera|cancela|basta|calla|silencio|olvidalo|olvídalo|déjalo|dejalo)\b/i
 
 /**
  * Words too common to be evidence of anything.
@@ -284,7 +294,12 @@ const STOP = new Set(
     'our their what which who how why when where do does did can could would ' +
     'should will shall not no yes if then than as about into over under out up ' +
     'down one two three first second third now here there just very really got ' +
-    'get have has had say said tell me okay ok well right').split(' '),
+    'get have has had say said tell me okay ok well right ' +
+    // Spanish, accents already removed by norm().
+    'el la los las un una unos unas y o pero de del al en con por para que es son ' +
+    'era fue esta este esto eso ese lo le les se me te mi tu su sus nos yo usted ' +
+    'si no ya muy mas como cuando donde quien cual hay ha he puede dime vale bueno ' +
+    'senor ahora aqui alli uno dos tres primero segundo').split(' '),
 )
 
 /**
@@ -760,7 +775,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
     rec = new Ctor()
     rec.continuous = true
     rec.interimResults = true
-    rec.lang = 'en-GB'
+    rec.lang = LOCALE
     rec.onstart = () => {
       running = true
       diag.running = true

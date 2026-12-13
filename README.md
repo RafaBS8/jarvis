@@ -110,9 +110,16 @@ WebSocket (plus a few HTTP endpoints) on `ws://localhost:8787`.
 rest. The bridge can. And because it is the Agent SDK, it authenticates off your
 existing Claude Code login: no API key, billed to that same Claude account.
 
-**The model.** `claude-opus-5` at effort `medium` by default. Override with the
+**The model.** `sonnet` (the newest Sonnet) at effort `medium` by default. Override with the
 `JARVIS_MODEL` and `JARVIS_EFFORT` environment variables. On startup the bridge
-prints its choice, e.g. `[jarvis] model claude-opus-5 · effort medium`.
+prints its choice, e.g. `[jarvis] model sonnet · effort medium · language en · memory on`.
+
+**Memory.** Every connection is a new session, but Jarvis carries two things
+across: notes you ask him to keep ("remember that I prefer Celsius"), stored in
+`~/.jarvis/notes.md`, which you can edit by hand; and the last few exchanges,
+from `~/.jarvis/recent.json`, if they are less than twelve hours old. So a page
+reload or a dropped connection picks up where it left off. "Forget our
+conversation" clears the second; `JARVIS_DISABLE=memory` turns both off.
 
 ### The voice pipeline
 
@@ -233,12 +240,15 @@ Everything is optional in bridge mode. Frontend settings live in `.env.local`
 | `JARVIS_BRIDGE_PORT` | `8787` | Port for the WebSocket + HTTP endpoints |
 | `JARVIS_BRIDGE_HOST` | `127.0.0.1` | Interface to listen on. Any other address puts the agent on your network |
 | `JARVIS_ALLOWED_HOSTS` | none | Extra hostnames the bridge answers to; a request for any other name gets a 403 |
-| `JARVIS_MODEL` | `claude-opus-5` | Model to run |
+| `JARVIS_MODEL` | `sonnet` | Model to run (`opus` for the smarter, slower one) |
 | `JARVIS_EFFORT` | `medium` | Reasoning effort |
 | `JARVIS_ALLOW_WRITES` | off | `1` allows effectful tools (see below) |
 | `JARVIS_MCP_SERVERS` | all configured | Comma-separated `~/.claude.json` servers to pass on; empty passes none |
 | `JARVIS_ACCOUNT_CONNECTORS` | off | `1` lets your claude.ai account's connectors join the session |
-| `JARVIS_DISABLE` | none | Comma-separated capabilities to leave out: `browser`, `camera`, `interface` |
+| `JARVIS_DISABLE` | none | Comma-separated capabilities to leave out: `browser`, `camera`, `interface`, `memory` |
+| `JARVIS_LANG` | `en` | `es` to listen and speak in Spanish (Spain). `npm start` passes it to the page too; with `npm run dev` set `VITE_JARVIS_LANG` as well |
+| `JARVIS_MEMORY_DIR` | `~/.jarvis` | Where `notes.md` (what you asked him to remember) and `recent.json` (the last few exchanges) live |
+| `JARVIS_LOG_FILE` | none | Also write everything `npm start` prints to this file (start.bat sets `jarvis-log.txt`) |
 | `JARVIS_ALLOWED_ORIGINS` | local dev | Extra WebSocket origins to accept |
 | `JARVIS_ALLOW_NO_ORIGIN` | off | Accept connections with no `Origin` header |
 | `JARVIS_WORKSPACE` | `~/.jarvis/workspace` | The agent's working directory; file tools are confined to it and the temp directory |

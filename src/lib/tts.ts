@@ -5,6 +5,8 @@ import {
   TTS_ENGINE,
   KOKORO_VOICE,
   BRIDGE_HTTP_URL,
+  LANG,
+  LOCALE,
 } from '../config'
 import * as kokoro from './kokoro'
 import { caps } from './capabilities'
@@ -173,7 +175,34 @@ const VOICE_PREF_KEY = 'jarvis.voice'
  * download is free (System Settings → Accessibility → Spoken Content → System
  * Voice → Manage Voices) and once installed it appears here automatically.
  */
+/**
+ * The same idea for Spanish from Spain. Windows ships Pablo, and Edge and
+ * Chrome on Windows add the neural Alvaro; macOS has Jorge. Spanish from Spain
+ * scores above Latin American voices, which come next, and female-presenting
+ * names are pushed down as they are in English.
+ */
+function scoreSpanish(v: SpeechSynthesisVoice): number {
+  const n = v.name.toLowerCase()
+  let s = 0
+  if (/\balvaro\b|álvaro/.test(n)) s += 100
+  else if (/\b(jorge|pablo|enrique|diego|juan|carlos|raul|raúl|jose|josé)\b/.test(n)) s += 80
+  else if (n.includes('google español') || n.includes('google espanol')) s += 45
+
+  if (n.includes('natural') || n.includes('online')) s += 20
+  if (n.includes('premium')) s += 30
+  else if (n.includes('enhanced')) s += 20
+
+  if (/es[-_]es/i.test(v.lang)) s += 25
+  else if (/^es/i.test(v.lang)) s += 5
+
+  if (/\b(helena|laura|elvira|monica|mónica|paulina|marisol|sabina|dalia|elena|lucia|lucía|ximena|isabel|ana)\b/.test(n)) {
+    s -= 60
+  }
+  return s
+}
+
 function score(v: SpeechSynthesisVoice): number {
+  if (LANG === 'es') return scoreSpanish(v)
   const n = v.name.toLowerCase()
   let s = 0
 
@@ -204,6 +233,9 @@ function score(v: SpeechSynthesisVoice): number {
   return s
 }
 
+/** Voices in the language he is speaking. */
+const LANG_PREFIX = LANG === 'es' ? /^es/i : /^en/i
+
 /** Only voices that scored on a name match, not merely on being English —
  *  otherwise the picker cycles through a dozen US novelty voices. */
 const USABLE = 40
@@ -212,7 +244,7 @@ const USABLE = 40
 export function candidateVoices(): SpeechSynthesisVoice[] {
   return speechSynthesis
     .getVoices()
-    .filter((v) => /^en/i.test(v.lang))
+    .filter((v) => LANG_PREFIX.test(v.lang))
     .map((v) => ({ v, s: score(v) }))
     .filter((x) => x.s >= USABLE)
     .sort((a, b) => b.s - a.s)
@@ -236,7 +268,13 @@ function pickVoice(): SpeechSynthesisVoice | null {
     localStorage.removeItem(VOICE_PREF_KEY)
   }
 
-  cachedVoice = candidateVoices()[0] ?? all.find((v) => /^en/i.test(v.lang)) ?? null
+  // Spanish falls back to any Spanish voice before any voice at all: a
+  // British voice reading Spanish is worse than a less suitable Spanish one.
+  cachedVoice =
+    candidateVoices()[0] ??
+    all.find((v) => v.lang.toLowerCase().replace('_', '-') === LOCALE.toLowerCase()) ??
+    all.find((v) => LANG_PREFIX.test(v.lang)) ??
+    null
   return cachedVoice
 }
 
@@ -477,7 +515,7 @@ export function createSpeaker(): Speaker {
       const u = new SpeechSynthesisUtterance(text)
       const voice = pickVoice()
       if (voice) u.voice = voice
-      u.lang = voice?.lang ?? 'en-GB'
+      u.lang = voice?.lang ?? LOCALE
       // Deliberate, and deliberately invariant — the character's pace does not
       // change with stakes, and that steadiness is most of the effect. This
       // lands around 130 wpm, below the median for film dialogue.
