@@ -28,3 +28,8 @@ public/mediapipe/
 
 # What start.bat records about the last run (JARVIS_LOG_FILE).
 jarvis-log.txt
+
+# Agent skills installed on one machine (e.g. `npx skills add`), not part of Jarvis.
+.agents/
+.claude/skills/
+skills-lock.json
