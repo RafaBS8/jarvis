@@ -1,13 +1,6 @@
-import { useMemo } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import {
-  EffectComposer,
-  Bloom,
-  ChromaticAberration,
-  Vignette,
-  Noise,
-} from '@react-three/postprocessing'
-import { BlendFunction } from 'postprocessing'
+import { useEffect, useMemo } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { EffectComposer, Bloom, ChromaticAberration } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { Core } from './Core'
 import { Particles } from './Particles'
@@ -192,14 +185,52 @@ function Rig() {
   )
 }
 
+/**
+ * Frame pacing. The canvas renders on demand and this decides when: every
+ * display frame while JARVIS is doing something, and half as often while he
+ * sits waiting for his name, which is most of the time he is on screen. The
+ * idle orb only breathes and drifts, and at 30 frames a second it looks the
+ * same while the graphics card does half the work. Nothing at all is drawn
+ * while the tab is hidden; the browser already pauses animation frames there.
+ */
+const IDLE_FRAME_MS = 1000 / 30
+const IDLE_PHASES: ReadonlySet<Phase> = new Set<Phase>(['offline', 'dormant'])
+
+function Pacer() {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    let raf = 0
+    let last = 0
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      const idle = IDLE_PHASES.has(useStore.getState().phase)
+      // A couple of ms of slack so a 60Hz display lands on every other frame
+      // rather than drifting between one and three.
+      if (idle && now - last < IDLE_FRAME_MS - 4) return
+      last = now
+      invalidate()
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [invalidate])
+  return null
+}
+
+const ABERRATION = new THREE.Vector2(0.0009, 0.0012)
+
 export function Scene() {
   return (
     <Canvas
       className="scene"
       camera={{ position: [0, 0, 6.2], fov: 45 }}
-      gl={{ antialias: true, alpha: true }}
+      // No antialias: every pixel goes through the bloom pass afterwards, which
+      // renders into its own target, so the canvas's MSAA buffer was being
+      // paid for and then thrown away.
+      gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
       dpr={[1, 1.5]}
+      frameloop="demand"
     >
+      <Pacer />
       <Rig />
       {/*
         multisampling={0} on purpose. The default is 8, which allocates a
@@ -228,12 +259,14 @@ export function Scene() {
           radius={0.72}
         />
         <ChromaticAberration
-          offset={new THREE.Vector2(0.0009, 0.0012)}
+          offset={ABERRATION}
           radialModulation={false}
           modulationOffset={0}
         />
-        <Noise opacity={0.035} blendFunction={BlendFunction.OVERLAY} />
-        <Vignette eskil={false} offset={0.22} darkness={0.95} />
+        {/* Film grain and the vignette used to be two more effects here,
+            run over every pixel of every frame. The Gotham backdrop already
+            lays CSS grain over the whole screen, which the browser draws once
+            and composites for free, so they were paying twice for one look. */}
       </EffectComposer>
     </Canvas>
   )

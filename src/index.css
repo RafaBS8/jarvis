@@ -950,77 +950,211 @@ kbd {
   overflow: hidden;
 }
 
-/* The Gotham boot (src/ui/Boot.tsx): system lines fade in, the logo is lit
-   by a passing spotlight, a thin gold line fills, then ONLINE. Smooth fades
-   only; nothing here repaints more than a few elements. */
+/* The JARVIS x Gotham boot (src/ui/Boot.tsx). Behind: a night sky, a
+   searchlight swinging up, the skyline rising, rain. In front: JARVIS's
+   targeting rings drawing themselves in, system checks on the left, a power
+   readout on the right, then the logo lit in gold. Only transform, opacity
+   and stroke-dashoffset animate, so it all runs on the compositor. */
 
-.gb-log {
+.boot-jb {
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, #0d1018 0%, #050608 70%);
+  font-family: var(--font-ui);
+  --jb-gold: var(--gold);
+  --jb-ice: #cfe6ff;
+}
+.boot-jb > div { position: absolute }
+
+.jb-sky {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 30% 12% at 68% 20%, rgba(242, 182, 48, 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 10% at 30% 26%, rgba(110, 120, 140, 0.14), transparent);
+  animation: gbFade 1.2s ease both;
+}
+.jb-beam {
+  /* A searchlight from a rooftop on the left, swinging up into the clouds. */
+  left: 24%;
+  bottom: 14vh;
+  width: 220px;
+  height: 115vh;
+  margin-left: -110px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(242, 200, 90, 0.26), rgba(242, 200, 90, 0.08) 65%, transparent);
+  clip-path: polygon(47% 100%, 53% 100%, 100% 0, 0 0);
+  animation: jbBeam 2.4s cubic-bezier(0.3, 0.7, 0.2, 1) 0.1s both;
+}
+.jb-city {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30vh;
+  background: url('/theme/gotham-skyline.svg') bottom / 100% 100% no-repeat;
+  animation: jbRise 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.jb-rain {
+  inset: 0;
+  background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(200, 210, 230, 0.045) 22px 23px);
+  animation: jbRain 0.6s linear infinite;
+}
+
+/* The rings. */
+.jb-rings {
   position: absolute;
-  top: 14%;
-  left: min(9vw, 140px);
+  left: 50%;
+  top: 46%;
+  width: min(62vh, 70vw);
+  height: min(62vh, 70vw);
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  fill: none;
+  transition: transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.5s ease;
+}
+.jb-locked .jb-rings { transform: translate(-50%, -50%) scale(1.3); opacity: 0.35 }
+.jb-locked .jb-cross { animation: none; opacity: 0 }
+.jb-r {
+  stroke: var(--jb-ice);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  animation: jbDraw 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.jb-r2 { stroke-width: 2; stroke-opacity: 0.8; animation-delay: 0.15s }
+.jb-r3 { stroke: var(--jb-gold); stroke-opacity: 0.7; animation-delay: 0.3s }
+.jb-ticks line {
+  stroke: var(--jb-ice);
+  stroke-opacity: 0.45;
+  stroke-width: 1.2;
+}
+.jb-ticks { animation: gbFade 0.6s ease 0.5s both }
+.jb-arc {
+  stroke-width: 6;
+  stroke-dasharray: 18 82;
+  stroke: var(--jb-gold);
+  filter: drop-shadow(0 0 6px rgba(242, 182, 48, 0.7));
+}
+.jb-arc2 { stroke-dashoffset: -50; stroke: var(--jb-ice); stroke-opacity: 0.8; filter: none }
+.jb-arc3 { stroke-width: 2; stroke-dasharray: 6 4 30 10 2 48; stroke: var(--jb-ice); stroke-opacity: 0.6 }
+.jb-r, .jb-spin, .jb-spin-rev { transform-box: fill-box; transform-origin: center }
+.jb-spin { animation: gbFade 0.4s ease 0.35s both, jbSpin 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite }
+.jb-spin-rev { animation: gbFade 0.4s ease 0.45s both, jbSpin 2.4s linear infinite reverse }
+.jb-cross line { stroke: var(--jb-gold); stroke-width: 2 }
+.jb-cross { animation: gbFade 0.4s ease 0.6s both }
+/* On lock the arcs stop and flash gold. */
+.jb-locked .jb-spin, .jb-locked .jb-spin-rev { animation-play-state: paused }
+.jb-locked .jb-r { stroke: var(--jb-gold); transition: stroke 0.3s ease }
+
+/* Left: system checks. */
+.jb-checks {
+  top: 15%;
+  left: min(7vw, 110px);
+  width: min(330px, 30vw);
   display: flex;
   flex-direction: column;
   gap: 10px;
   font-size: 14px;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--text);
-  opacity: 0.55;
 }
-.gb-log > div { animation: gbFade 0.35s ease both }
+.jb-head {
+  font-size: 11px;
+  letter-spacing: 0.4em;
+  color: var(--jb-gold);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(242, 182, 48, 0.35);
+  margin-bottom: 4px;
+  animation: gbFade 0.4s ease 0.1s both;
+}
+.jb-check {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  opacity: 0.8;
+  animation: jbType 0.3s steps(6, end) both;
+}
+.jb-dots { flex: 1; border-bottom: 1px dotted rgba(255, 255, 255, 0.3) }
+.jb-state { color: var(--jb-gold) }
 
-.gb-center {
-  position: absolute;
-  inset: 0;
+/* Right: power readout. */
+.jb-readout {
+  top: 15%;
+  right: min(7vw, 110px);
+  width: min(240px, 24vw);
+  text-align: right;
+  text-transform: uppercase;
+  color: var(--text);
+  animation: gbFade 0.5s ease 0.2s both;
+}
+.jb-power {
+  font-family: var(--font-big);
+  font-size: 72px;
+  line-height: 1;
+  margin-top: 8px;
+  color: #f2f2f2;
+  font-variant-numeric: tabular-nums;
+}
+.jb-power small { font-size: 28px; color: var(--jb-gold); margin-left: 4px }
+.jb-bar {
+  height: 3px;
+  margin: 10px 0 14px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.jb-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--jb-gold);
+  box-shadow: 0 0 10px var(--jb-gold);
+  transform-origin: right;
+  transition: transform 0.1s linear;
+}
+.jb-meta {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  opacity: 0.55;
+  line-height: 1.9;
+}
+
+/* Centre: the logo, lit by the searchlight's gold as it locks. */
+.jb-center {
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 28px;
+  gap: 14px;
+  white-space: nowrap;
 }
-
-.gb-logo {
+.jb-logo {
   position: relative;
   font-family: var(--font-brand);
-  font-size: clamp(48px, 8vw, 110px);
+  font-size: clamp(44px, 6.5vw, 92px);
   line-height: 1;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  color: #f2f2f2;
-  animation: gbFade 0.6s ease both;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: #f4f4f4;
+  text-shadow: 0 0 30px rgba(242, 182, 48, 0.35);
+  animation: jbLogo 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-/* The spotlight sweeping across the logo, gold at its centre. */
-.gb-logo::after {
+.jb-logo::after {
   content: '';
   position: absolute;
   inset: -40% -20%;
-  background: radial-gradient(ellipse 18% 60% at 50% 50%, rgba(242, 182, 48, 0.35), transparent 70%);
+  background: radial-gradient(ellipse 18% 60% at 50% 50%, rgba(242, 182, 48, 0.4), transparent 70%);
   mix-blend-mode: screen;
-  animation: gbSweep 1.3s ease-in-out both;
+  animation: gbSweep 1.1s ease-in-out both;
 }
-
-.gb-line {
-  width: min(420px, 60vw);
-  height: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
+.jb-sub, .jb-ready {
+  font-size: 13px;
+  letter-spacing: 0.45em;
+  text-indent: 0.45em;
+  text-transform: uppercase;
+  animation: gbFade 0.35s ease both;
 }
-.gb-line > span {
-  display: block;
-  height: 100%;
-  background: var(--gold);
-  box-shadow: 0 0 12px var(--gold);
-  transform-origin: left;
-  transition: transform 0.1s linear;
-}
-
-.gb-ready {
-  font-size: 16px;
-  letter-spacing: 0.6em;
-  text-indent: 0.6em;
-  color: var(--gold);
-  animation: gbFade 0.4s ease both;
-}
+.jb-sub { color: var(--text); opacity: 0.6 }
+.jb-ready { color: var(--jb-gold); font-size: 16px; letter-spacing: 0.6em }
 
 @keyframes gbFade {
   from { opacity: 0; transform: translateY(6px) }
@@ -1032,9 +1166,27 @@ kbd {
   to   { transform: translateX(70%); opacity: 0.2 }
 }
 @keyframes gbBreathe { 50% { opacity: 0.55 } }
+@keyframes jbDraw { to { stroke-dashoffset: 0 } }
+@keyframes jbSpin { to { transform: rotate(360deg) } }
+@keyframes jbRise { from { transform: translateY(100%) } to { transform: none } }
+@keyframes jbBeam {
+  from { transform: rotate(-55deg); opacity: 0 }
+  25%  { opacity: 1 }
+  to   { transform: rotate(24deg); opacity: 1 }
+}
+@keyframes jbRain { to { background-position: -9px 23px } }
+@keyframes jbType {
+  from { clip-path: inset(0 100% 0 0); opacity: 0 }
+  to   { clip-path: inset(0 0 0 0); opacity: 0.8 }
+}
+@keyframes jbLogo {
+  from { opacity: 0; transform: scale(1.15); filter: blur(6px) }
+  to   { opacity: 1; transform: none; filter: none }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .gb-log > div, .gb-logo, .gb-logo::after, .gb-ready { animation: none }
+  .boot-jb *, .boot-jb > div { animation: none !important }
+  .jb-r { stroke-dashoffset: 0 }
 }
 
 @media (max-width: 900px) {

@@ -20,6 +20,26 @@ rem set JARVIS_EFFORT=high
 rem Language Jarvis listens and speaks in: en (English, default) or es (Spanish):
 rem set JARVIS_LANG=es
 
+rem Quick mode: short chit-chat ("how are you", "tell me a joke") is answered
+rem with low effort so it comes back faster. Everything else keeps the effort
+rem above. Remove "rem " to turn quick mode off:
+rem set JARVIS_QUICK=0
+
+rem Fewer tools means Claude reads less on every question, so it answers sooner.
+rem "interface" is the voice control for recolouring and reshaping the orb
+rem (a long block of tool instructions read on every question). Add camera or
+rem browser to the list to drop those too, for example: interface,camera
+set JARVIS_DISABLE=interface
+
+rem Only hand Jarvis these MCP servers from your Claude Code setup (comma
+rem separated names, as listed by "claude mcp list"). Unset means all of them.
+rem Every server you leave out starts faster and answers sooner.
+rem set JARVIS_MCP_SERVERS=playwright
+
+rem Developer mode: live-reloads the page when you edit the code, but loads
+rem slower. Leave it off for everyday use.
+rem set JARVIS_DEV=1
+
 rem Extra logging when something goes wrong:
 rem set JARVIS_DEBUG=1
 

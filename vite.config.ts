@@ -10,6 +10,11 @@ export default defineConfig({
     // or set JARVIS_ALLOWED_ORIGINS to match.
     port: Number(process.env.PORT) || 5173,
   },
+  // The launcher serves the built page with `vite preview`. Same port as the
+  // dev server, so the bridge accepts it and old bookmarks keep working.
+  preview: {
+    port: Number(process.env.PORT) || 5173,
+  },
   optimizeDeps: {
     // kokoro-js pulls in `phonemizer`, which carries espeak-ng as inline WASM.
     // Vite's dependency pre-bundler rewrites that initialisation and the
