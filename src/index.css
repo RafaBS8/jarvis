@@ -1173,9 +1173,11 @@ kbd {
   to   { opacity: 1; transform: none; filter: none }
 }
 
+/* Reduced motion (Windows "Animation effects" off) stills the boot, except the
+   rings: their spin and shrink are the one motion the owner asked to always
+   see. */
 @media (prefers-reduced-motion: reduce) {
-  .boot-jb *, .boot-jb > div { animation: none !important }
-  .jb-r { stroke-dashoffset: 0 }
+  .boot-jb *:not(.jb-rings, .jb-rings *), .boot-jb > div { animation: none !important }
 }
 
 
@@ -1279,7 +1281,8 @@ kbd {
 @keyframes ghDrift { to { transform: translate(var(--drift-x), var(--drift-y)) } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gh-rings .jb-spin, .gh-rings .jb-spin-rev, .gh-lifted .gh-light > span { animation: none }
+  /* The rings keep turning (see the boot's reduced-motion note). */
+  .gh-lifted .gh-light > span { animation: none }
 }
 
 @media (max-width: 900px) {
