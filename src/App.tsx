@@ -704,14 +704,29 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // The Gotham theme turns from noir to night while he speaks. A class on
+  // <body> rather than a prop, so the backdrop and every bit of chrome in
+  // index.css can follow it from plain CSS.
+  useEffect(() => {
+    document.body.classList.toggle('gotham-speaking', phase === 'speaking')
+  }, [phase])
+
   return (
     <>
-      {/* Retro 8-bit arcade backdrop behind the 3D scene. Pure CSS (see
-          .retro-sky in index.css); delete this line to go back to plain black. */}
-      <div className="retro-sky" aria-hidden="true">
-        <div className="retro-stars" />
-        <div className="retro-floor">
-          <div className="retro-grid" />
+      {/* Gotham backdrop behind the 3D scene: noir at rest, night skyline
+          while he speaks. Pure CSS (see .gotham-sky in index.css); delete
+          this block to go back to plain black. */}
+      <div className="gotham-sky" aria-hidden="true">
+        <div className="noir">
+          <div className="noir-blinds" />
+          <div className="noir-key" />
+          <div className="noir-grain" />
+        </div>
+        <div className="night">
+          <div className="night-clouds" />
+          <div className="night-beam" />
+          <div className="night-skyline" />
+          <div className="night-rain" />
         </div>
       </div>
       <Scene />

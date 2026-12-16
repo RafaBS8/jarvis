@@ -220,11 +220,15 @@ chose.
 
 ## The boot sequence
 
-Power-up plays a four-beat Iron Man start-up (`src/ui/Boot.tsx`): an
-"INITIATING SYSTEM" status bar with a segmented progress bar and boot log; then
-concentric reticle rings resolving into "J.A.R.V.I.S"; then a suit schematic;
-then the triangular arc reactor lighting up — with a start-up sound under it
-(`public/audio/boot-music.mp3`).
+Power-up plays a short Gotham-style start-up (`src/ui/Boot.tsx`, about three
+seconds): a few system lines fade in, then "J.A.R.V.I.S." lit by a passing
+gold spotlight over a thin progress line, then ONLINE.
+
+The interface theme is Gotham: black-and-white noir at rest (film grain, light
+through window blinds) that turns into a rainy night skyline with a spotlight
+and signal-gold glow while Jarvis speaks. Colours and fonts are the variables
+at the top of `src/index.css`, the per-phase colours are `phaseColor` in
+`src/store.ts`, and the backdrop is `.gotham-sky` (markup in `src/App.tsx`).
 
 ---
 
