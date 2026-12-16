@@ -3,7 +3,8 @@ rem ==================================================================
 rem  J.A.R.V.I.S. one-click launcher for Windows
 rem  Double-click this file to start Jarvis. Close the window to stop it.
 rem ==================================================================
-title J.A.R.V.I.S.
+rem A temporary title, so closing older Jarvis windows below does not close this one.
+title Jarvis launcher
 
 rem Always run from the folder this file lives in.
 cd /d "%~dp0"
@@ -86,22 +87,28 @@ if not exist "node_modules\" (
   )
 )
 
-rem Jarvis may already be running in another window (port 8787 busy).
-netstat -ano | findstr /r /c:":8787 .*LISTENING" >nul
-if not errorlevel 1 (
-  echo.
-  echo  Jarvis already seems to be running in another window.
-  echo  Close that window first, or just use it: http://localhost:5173
-  echo.
-  pause
-  exit /b 1
+rem Jarvis may already be running: stop it so this start is a clean restart.
+rem 1) Close older Jarvis windows (their title starts with J.A.R.V.I.S.).
+taskkill /FI "WINDOWTITLE eq J.A.R.V.I.S.*" /T /F >nul 2>nul
+rem 2) Stop anything still holding the bridge (8787) or the page (5173) port.
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":8787 .*LISTENING" /c:":5173 .*LISTENING"') do (
+  echo  Stopping the Jarvis that was already running, process %%p...
+  taskkill /PID %%p /T /F >nul 2>nul
 )
+rem Give Windows a moment to free the ports.
+timeout /t 2 /nobreak >nul
+
+title J.A.R.V.I.S.
+
+rem Open the browser by itself as soon as the page answers (up to 2 minutes),
+rem in a new window. Falls back to the default browser if %BROWSER% is missing.
+start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 120; $i++) { try { (New-Object Net.Sockets.TcpClient('localhost', 5173)).Close(); break } catch { Start-Sleep -Seconds 1 } }; try { Start-Process $env:BROWSER '--new-window http://localhost:5173' -ErrorAction Stop } catch { Start-Process 'http://localhost:5173' }"
 
 echo.
-echo  Starting Jarvis. Chrome will open by itself in a few seconds.
+echo  Starting Jarvis. %BROWSER% will open by itself in a few seconds.
 echo  Close this window, or press Ctrl+C, to stop Jarvis.
 echo.
-call npm start -- --open
+call npm start
 
 set JARVIS_EXIT=%errorlevel%
 echo.

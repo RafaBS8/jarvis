@@ -5,7 +5,7 @@
      this one stays put and is what anything neutral pins itself to. */
   --interface: #d9d9d9;
   --accent: var(--interface);
-  --bg: #060606;
+  --bg: #020202;
   /* GOTHAM THEME. At rest it is Gotham Noir: black and white, film grain,
      light through window blinds. While he speaks it turns into Gotham Night:
      a rainy skyline, a spotlight in the clouds and a signal-gold glow. The
@@ -75,20 +75,21 @@ body::after {
   inset: 0;
 }
 
-/* Noir: light falling through window blinds, a soft key light, film grain. */
+/* Noir: near-black, a faint gold glow from the top corner (where the blinds'
+   stripes used to be), a dim key light, film grain. */
 .noir-blinds {
-  background: repeating-linear-gradient(170deg, transparent 0 34px, rgba(255, 255, 255, 0.07) 34px 58px);
-  -webkit-mask-image: linear-gradient(120deg, #000 0%, transparent 60%);
-  mask-image: linear-gradient(120deg, #000 0%, transparent 60%);
+  background:
+    radial-gradient(ellipse 55% 45% at 12% 0%, rgba(242, 182, 48, 0.07), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 92% 100%, rgba(242, 182, 48, 0.04), transparent 70%);
 }
 .noir-key {
   background:
-    radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, 0.06), transparent 55%),
-    radial-gradient(ellipse 60% 20% at 50% 90%, rgba(180, 180, 180, 0.1), transparent);
+    radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, 0.025), transparent 55%),
+    radial-gradient(ellipse 60% 20% at 50% 90%, rgba(180, 180, 180, 0.04), transparent);
 }
 .noir-grain {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  opacity: 0.13;
+  opacity: 0.07;
   mix-blend-mode: screen;
 }
 
@@ -96,7 +97,7 @@ body::after {
 .night {
   opacity: 0;
   transition: opacity 0.9s ease;
-  background: linear-gradient(180deg, #0b0f1a 0%, #10131d 45%, #06070b 100%);
+  background: linear-gradient(180deg, #05070d 0%, #080a10 45%, #020203 100%);
 }
 body.gotham-speaking .night { opacity: 1 }
 .night-clouds {
@@ -114,19 +115,8 @@ body.gotham-speaking .night { opacity: 1 }
   height: 300px;
   background: url('/theme/gotham-skyline.svg') bottom / 100% 100% no-repeat;
 }
-.gotham-sky .night-rain {
-  inset: -60px 0 0 0;
-  background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(200, 210, 230, 0.05) 22px 23px);
-  will-change: transform;
-  animation: nightRain 0.7s linear infinite;
-}
-@keyframes nightRain {
-  from { transform: translate(0, 0) }
-  to   { transform: translate(-16px, 60px) }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .gotham-sky .night-rain { animation: none }
   .night { transition: none }
 }
 
@@ -902,8 +892,8 @@ kbd {
   display: grid;
   place-items: center;
   background:
-    repeating-linear-gradient(170deg, transparent 0 34px, rgba(255, 255, 255, 0.025) 34px 58px),
-    radial-gradient(ellipse at center, #161616 0%, #050505 70%);
+    radial-gradient(ellipse 35% 30% at center, rgba(242, 182, 48, 0.06), transparent 75%),
+    radial-gradient(ellipse at center, #0b0b0b 0%, #020202 70%);
   border: 0;
   cursor: pointer;
   font-family: inherit;
@@ -951,13 +941,13 @@ kbd {
 }
 
 /* The JARVIS x Gotham boot (src/ui/Boot.tsx). Behind: a night sky, a
-   searchlight swinging up, the skyline rising, rain. In front: JARVIS's
+   searchlight swinging up, the skyline rising. In front: JARVIS's
    targeting rings drawing themselves in, system checks on the left, a power
    readout on the right, then the logo lit in gold. Only transform, opacity
    and stroke-dashoffset animate, so it all runs on the compositor. */
 
 .boot-jb {
-  background: radial-gradient(ellipse 70% 60% at 50% 45%, #0d1018 0%, #050608 70%);
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, #07090e 0%, #020203 70%);
   font-family: var(--font-ui);
 }
 .boot-jb,
@@ -994,11 +984,6 @@ kbd {
   background: url('/theme/gotham-skyline.svg') bottom / 100% 100% no-repeat;
   animation: jbRise 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.jb-rain {
-  inset: 0;
-  background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(200, 210, 230, 0.045) 22px 23px);
-  animation: jbRain 0.6s linear infinite;
-}
 
 /* The rings. */
 .jb-rings {
@@ -1007,11 +992,18 @@ kbd {
   top: 50%;
   width: min(62vh, 70vw);
   height: min(62vh, 70vw);
-  /* Wide and dim behind the logo from the first frame. */
-  transform: translate(-50%, -50%) scale(1.3);
+  /* Wide and dim behind the logo from the first frame, then the whole set
+     turns and draws in to 3/5 of that size, where the live interface keeps it
+     (.gh-rings). Ends on a whole turn so the hand-over doesn't jump. */
+  transform: translate(-50%, -50%) scale(0.78);
   opacity: 0.55;
   overflow: visible;
   fill: none;
+  animation: jbShrink 2.4s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes jbShrink {
+  from { transform: translate(-50%, -50%) rotate(-180deg) scale(1.3) }
+  to   { transform: translate(-50%, -50%) rotate(0deg) scale(0.78) }
 }
 .jb-r {
   stroke: var(--jb-gold);
@@ -1172,7 +1164,6 @@ kbd {
   25%  { opacity: 1 }
   to   { transform: rotate(24deg); opacity: 1 }
 }
-@keyframes jbRain { to { background-position: -9px 23px } }
 @keyframes jbType {
   from { clip-path: inset(0 100% 0 0); opacity: 0 }
   to   { clip-path: inset(0 0 0 0); opacity: 0.8 }
@@ -1182,9 +1173,11 @@ kbd {
   to   { opacity: 1; transform: none; filter: none }
 }
 
+/* Reduced motion (Windows "Animation effects" off) stills the boot, except the
+   rings: their spin and shrink are the one motion the owner asked to always
+   see. */
 @media (prefers-reduced-motion: reduce) {
-  .boot-jb *, .boot-jb > div { animation: none !important }
-  .jb-r { stroke-dashoffset: 0 }
+  .boot-jb *:not(.jb-rings, .jb-rings *), .boot-jb > div { animation: none !important }
 }
 
 
@@ -1201,14 +1194,15 @@ kbd {
   pointer-events: none;
   overflow: hidden;
 }
-/* Exactly where the boot left them: same size, same spot, same dimness. */
+/* Exactly where the boot left them: same size (3/5 of the boot's opening
+   size), same spot, same dimness. */
 .gh-rings {
   position: absolute;
   left: 50%;
   top: 50%;
   width: min(62vh, 70vw);
   height: min(62vh, 70vw);
-  transform: translate(-50%, -50%) scale(1.3);
+  transform: translate(-50%, -50%) scale(0.78);
   opacity: 0.55;
   overflow: visible;
   fill: none;
@@ -1232,8 +1226,8 @@ kbd {
 .gotham-hud.gh-tooling .gh-rings { opacity: 0.75 }
 .gotham-hud.gh-speaking .gh-rings { opacity: 0.9; animation: ghSpeak 1.1s ease-in-out infinite alternate }
 @keyframes ghSpeak {
-  from { transform: translate(-50%, -50%) scale(1.3) }
-  to   { transform: translate(-50%, -50%) scale(1.34) }
+  from { transform: translate(-50%, -50%) scale(0.78) }
+  to   { transform: translate(-50%, -50%) scale(0.81) }
 }
 
 .gh-city {
@@ -1287,7 +1281,8 @@ kbd {
 @keyframes ghDrift { to { transform: translate(var(--drift-x), var(--drift-y)) } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gh-rings .jb-spin, .gh-rings .jb-spin-rev, .gh-lifted .gh-light > span { animation: none }
+  /* The rings keep turning (see the boot's reduced-motion note). */
+  .gh-lifted .gh-light > span { animation: none }
 }
 
 @media (max-width: 900px) {
