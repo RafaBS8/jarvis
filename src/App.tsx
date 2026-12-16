@@ -3,6 +3,7 @@ import { Scene } from './scene/Scene'
 import { Hud } from './ui/Hud'
 import { Boot, BOOT_MS } from './ui/Boot'
 import { Ignition } from './ui/Ignition'
+import { GothamHud } from './ui/GothamHud'
 import { Diagnostics } from './ui/Diagnostics'
 import { useStore } from './store'
 import { startVoice, type Voice, type VoiceMode } from './lib/voice'
@@ -730,6 +731,7 @@ export default function App() {
         </div>
       </div>
       <Scene />
+      <GothamHud />
       <Hud />
       <Boot />
       <Diagnostics />
