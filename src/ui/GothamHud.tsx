@@ -82,7 +82,7 @@ export function GothamHud() {
   if (!live) return null
 
   return (
-    <div className={`gotham-hud${lifted ? ' gh-lifted' : ''}`} aria-hidden="true">
+    <div className={`gotham-hud gh-${phase}${lifted ? ' gh-lifted' : ''}`} aria-hidden="true">
       <HudRings className="gh-rings" />
       <div className="gh-city" />
       {lights.map((l, i) => (
