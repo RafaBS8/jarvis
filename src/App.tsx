@@ -727,7 +727,6 @@ export default function App() {
           <div className="night-clouds" />
           <div className="night-beam" />
           <div className="night-skyline" />
-          <div className="night-rain" />
         </div>
       </div>
       <Scene />

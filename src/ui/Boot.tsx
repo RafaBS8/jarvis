@@ -62,11 +62,10 @@ export function Boot() {
 
   return (
     <div className={`boot boot-jb${locked ? ' jb-locked' : ''}`}>
-      {/* Gotham behind it all: sky, searchlight, skyline, rain. */}
+      {/* Gotham behind it all: sky, searchlight, skyline. */}
       <div className="jb-sky" />
       <div className="jb-beam" />
       <div className="jb-city" />
-      <div className="jb-rain" />
 
       {/* JARVIS in front: the targeting rings. */}
       <HudRings className="jb-rings" />
