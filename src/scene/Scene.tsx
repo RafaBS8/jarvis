@@ -178,7 +178,10 @@ function Rig() {
   // subject is one unbroken one.
   return (
     <>
-      <Core drive={drive} />
+      {/* The glowing orb is off in the Gotham theme: the clean gold rings
+          from the boot (src/ui/HudRings.tsx) are the centrepiece instead.
+          Set SHOW_ORB to true to bring it back. */}
+      {SHOW_ORB && <Core drive={drive} />}
       <Particles drive={drive} />
       <Orbits />
     </>
@@ -218,6 +221,9 @@ function Pacer() {
 
 const ABERRATION = new THREE.Vector2(0.0009, 0.0012)
 
+/** The 3D reactor orb. Off for the cleaner, darker Gotham look. */
+const SHOW_ORB = false
+
 export function Scene() {
   return (
     <Canvas
@@ -250,10 +256,10 @@ export function Scene() {
       <EffectComposer multisampling={0}>
         {/* Bloom is what turns additive lines into "hologram". */}
         <Bloom
-          intensity={1.15}
+          intensity={0.45}
           // A higher threshold keeps the mid-tones intact so the orb doesn't
           // flatten into a solid white disc.
-          luminanceThreshold={0.22}
+          luminanceThreshold={0.35}
           luminanceSmoothing={0.85}
           mipmapBlur
           radius={0.72}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { HudRings } from './HudRings'
 
 /**
  * The start-up screen: JARVIS's HUD powering up over a Gotham night.
@@ -35,9 +36,6 @@ const CHECKS = [
   ['Voice print', 'VERIFIED'],
 ]
 
-/** Tick marks around the outer ring: every 6 degrees, longer every 30. */
-const TICKS = Array.from({ length: 60 }, (_, i) => i * 6)
-
 export function Boot() {
   const phase = useStore((s) => s.phase)
   const [t, setT] = useState(0)
@@ -71,30 +69,7 @@ export function Boot() {
       <div className="jb-rain" />
 
       {/* JARVIS in front: the targeting rings. */}
-      <svg className="jb-rings" viewBox="-200 -200 400 400" aria-hidden="true">
-        <circle className="jb-r jb-r1" r="182" pathLength="100" />
-        <g className="jb-ticks">
-          {TICKS.map((a) => (
-            <line
-              key={a}
-              x1="0"
-              y1={a % 30 === 0 ? -168 : -175}
-              x2="0"
-              y2="-182"
-              transform={`rotate(${a})`}
-            />
-          ))}
-        </g>
-        <circle className="jb-r jb-r2" r="150" pathLength="100" />
-        <g className="jb-spin">
-          <circle className="jb-arc jb-arc1" r="132" pathLength="100" />
-          <circle className="jb-arc jb-arc2" r="132" pathLength="100" />
-        </g>
-        <g className="jb-spin-rev">
-          <circle className="jb-arc jb-arc3" r="112" pathLength="100" />
-        </g>
-        <circle className="jb-r jb-r3" r="92" pathLength="100" />
-      </svg>
+      <HudRings className="jb-rings" />
 
       <div className="jb-checks">
         <div className="jb-head">System diagnostics</div>
@@ -124,7 +99,7 @@ export function Boot() {
         <div className="jb-center">
           <div className="jb-logo">J.A.R.V.I.S.</div>
           {t >= T.ready ? (
-            <div className="jb-ready">Online · Gotham</div>
+            <div className="jb-ready">Online</div>
           ) : (
             <div className="jb-sub">Just a rather very intelligent system</div>
           )}

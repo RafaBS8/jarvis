@@ -8,7 +8,9 @@ import type { Drive } from './Scene'
  * pushed outward by loudness, so the whole cloud expands when JARVIS speaks.
  */
 
-const COUNT = 4000
+// Sparse on purpose: a few hundred quiet specks read as depth, thousands read
+// as a snowstorm and drown out the gold city lights.
+const COUNT = 700
 
 const vertex = /* glsl */ `
   uniform float uTime;
@@ -43,7 +45,7 @@ const vertex = /* glsl */ `
     // of the cloud at alpha zero while still shading and rasterising every one
     // of those points.
     vAlpha = smoothstep(-11.5, -2.5, mv.z)
-           * (0.30 + uLevel * 0.35)
+           * (0.22 + uLevel * 0.3)
            * (1.0 - aRadius * 0.55);
 
     // Perspective-correct sizing. The constant is tuned for the default 6-unit
@@ -96,7 +98,7 @@ export function Particles({ drive }: { drive: Drive }) {
     () => ({
       uTime: { value: 0 },
       uLevel: { value: 0 },
-      uSize: { value: 3.4 },
+      uSize: { value: 2.2 },
       uColor: { value: new THREE.Color('#ffde00') },
       uIntensity: { value: 1 },
     }),
