@@ -27,7 +27,7 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { openRemote, proxyError, vetTarget, PROXY_UA } from './net.mjs'
-import { probeUrl, renderPage } from './page.mjs'
+import { renderPage } from './page.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -1155,12 +1155,25 @@ console.log(
 // at the tool boundary from one that is broken, and this is the one place the
 // difference can be stated before anybody asks a question that depends on it.
 if (DISABLED.size) console.log(`[jarvis] disabled: ${[...DISABLED].join(', ')}`)
+// The launcher opens Chrome only once the page is up, after this first check,
+// so an absent extension is checked again every few seconds for a while and
+// the moment it connects is reported too.
+const BROWSER_READY =
+  `[jarvis] browser control ready${ALLOW_WRITES ? '' : ' (reading only — clicking and typing need JARVIS_ALLOW_WRITES=1)'}`
 if (!DISABLED.has('browser')) void chromeAvailable().then((ok) => {
-  console.log(
-    ok
-      ? `[jarvis] browser control ready${ALLOW_WRITES ? '' : ' (reading only — clicking and typing need JARVIS_ALLOW_WRITES=1)'}`
-      : '[jarvis] browser control unavailable — open Chrome with the Claude extension enabled',
-  )
+  if (ok) return console.log(BROWSER_READY)
+  console.log('[jarvis] browser control waiting — open Chrome with the Claude extension enabled')
+  let tries = 0
+  const timer = setInterval(async () => {
+    if (await chromeAvailable()) {
+      clearInterval(timer)
+      console.log(BROWSER_READY)
+    } else if (++tries >= 24) {
+      clearInterval(timer)
+      console.log('[jarvis] browser control unavailable — open Chrome with the Claude extension enabled')
+    }
+  }, 5_000)
+  timer.unref()
 })
 
 console.log(
