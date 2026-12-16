@@ -1,24 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600&family=Bebas+Neue&display=swap');
 
 :root {
-  /* The interface cyan. `--accent` is re-declared per phase and per panel;
+  /* The interface colour. `--accent` is re-declared per phase and per panel;
      this one stays put and is what anything neutral pins itself to. */
-  --interface: #ffde00;
+  --interface: #d9d9d9;
   --accent: var(--interface);
-  --bg: #000010;
-  /* RETRO THEME (8-bit arcade). The look is set by these values, the phase
-     colours in src/store.ts (phaseColor), and the starfield + grid further
-     down (.retro-sky). Change them here to restyle the whole interface. */
-  --font-ui: 'Press Start 2P', ui-monospace, monospace;
-  --font-mono: 'Press Start 2P', ui-monospace, monospace;
-  --font-big: 'Press Start 2P', ui-monospace, monospace;
-  --font-brand: 'Press Start 2P', ui-monospace, monospace;
-  --text: #ffffff;
-  --logo: #ff3df0;
-  --logo-shadow: #2121ff;
-  --grid: #2121ff;
+  --bg: #060606;
+  /* GOTHAM THEME. At rest it is Gotham Noir: black and white, film grain,
+     light through window blinds. While he speaks it turns into Gotham Night:
+     a rainy skyline, a spotlight in the clouds and a signal-gold glow. The
+     look is set by these values, the phase colours in src/store.ts
+     (phaseColor), and the backdrop further down (.gotham-sky). */
+  --font-ui: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-mono: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-big: 'Bebas Neue', 'Oswald', sans-serif;
+  --font-brand: 'Bebas Neue', 'Oswald', sans-serif;
+  --text: #eeeeee;
+  --logo: #f2f2f2;
+  --logo-shadow: transparent;
+  --gold: #f2b630;
+  --grid: #333333;
   font-family: var(--font-ui);
   color-scheme: dark;
+}
+
+/* While he speaks, the neutral chrome warms up to signal gold along with the
+   backdrop. The class is set on <body> from App.tsx. */
+body.gotham-speaking {
+  --interface: var(--gold);
+  --logo: var(--gold);
+  --text: #f3ead6;
 }
 
 * {
@@ -34,31 +45,23 @@ body,
   overflow: hidden;
 }
 
-/* Faint scanlines + radial falloff so the 3D never sits on flat black. */
+/* Radial falloff so the 3D never sits on flat black. */
 body::after {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 5;
-  background:
-    radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.55) 100%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.03) 0px,
-      rgba(255, 255, 255, 0.03) 1px,
-      transparent 1px,
-      transparent 3px
-    );
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0, 0, 0, 0.7) 100%);
 }
 
-/* ------------------------------------------------------------ retro sky */
-/* The 8-bit arcade backdrop: a starfield and a blue neon grid floor rolling
-   towards you. It sits behind the 3D canvas, which is transparent. It is all
-   CSS gradients painted once; the only motion is a transform on the grid,
-   which the GPU compositor handles without repainting, so it costs next to
-   nothing per frame. */
-.retro-sky {
+/* ----------------------------------------------------------- gotham sky */
+/* Two backdrops stacked behind the transparent 3D canvas. .noir is the
+   resting look; .night fades in over it while he speaks. Both are CSS
+   gradients and one SVG painted once; the only motion is the opacity
+   crossfade and a slow drift of the rain, which the GPU compositor handles
+   without repainting, so it costs next to nothing per frame. */
+.gotham-sky {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -66,70 +69,65 @@ body::after {
   overflow: hidden;
   background: var(--bg);
 }
-
-/* Square pixel stars, the way an arcade cabinet draws them. */
-.retro-stars {
+.gotham-sky > div,
+.gotham-sky > div > div {
   position: absolute;
-  inset: 0 0 36% 0;
+  inset: 0;
+}
+
+/* Noir: light falling through window blinds, a soft key light, film grain. */
+.noir-blinds {
+  background: repeating-linear-gradient(170deg, transparent 0 34px, rgba(255, 255, 255, 0.07) 34px 58px);
+  -webkit-mask-image: linear-gradient(120deg, #000 0%, transparent 60%);
+  mask-image: linear-gradient(120deg, #000 0%, transparent 60%);
+}
+.noir-key {
   background:
-    linear-gradient(#fff, #fff) 8% 12% / 2px 2px,
-    linear-gradient(#fff, #fff) 19% 41% / 2px 2px,
-    linear-gradient(#fff, #fff) 27% 8% / 3px 3px,
-    linear-gradient(#ff3df0, #ff3df0) 34% 27% / 3px 3px,
-    linear-gradient(#fff, #fff) 44% 58% / 2px 2px,
-    linear-gradient(#00e5ff, #00e5ff) 52% 6% / 3px 3px,
-    linear-gradient(#fff, #fff) 63% 33% / 2px 2px,
-    linear-gradient(#ffde00, #ffde00) 71% 14% / 3px 3px,
-    linear-gradient(#fff, #fff) 79% 52% / 2px 2px,
-    linear-gradient(#fff, #fff) 86% 22% / 3px 3px,
-    linear-gradient(#ff3df0, #ff3df0) 93% 44% / 2px 2px,
-    linear-gradient(#fff, #fff) 4% 63% / 3px 3px,
-    linear-gradient(#00e5ff, #00e5ff) 14% 78% / 2px 2px,
-    linear-gradient(#fff, #fff) 97% 71% / 2px 2px,
-    linear-gradient(#fff, #fff) 58% 81% / 2px 2px;
-  background-repeat: no-repeat;
-  opacity: 0.8;
+    radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, 0.06), transparent 55%),
+    radial-gradient(ellipse 60% 20% at 50% 90%, rgba(180, 180, 180, 0.1), transparent);
+}
+.noir-grain {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.13;
+  mix-blend-mode: screen;
 }
 
-.retro-floor {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 64%;
-  bottom: 0;
-  perspective: 260px;
-  perspective-origin: 50% 0%;
-  overflow: hidden;
-  border-top: 1px solid color-mix(in srgb, var(--grid) 70%, transparent);
-  box-shadow: 0 -6px 30px color-mix(in srgb, var(--grid) 45%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), #000 35%, #000 62%, rgba(0, 0, 0, 0.2));
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), #000 35%, #000 62%, rgba(0, 0, 0, 0.2));
+/* Night: a rainy sky, a spotlight beam into the clouds, the city skyline. */
+.night {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  background: linear-gradient(180deg, #0b0f1a 0%, #10131d 45%, #06070b 100%);
 }
-
-.retro-grid {
-  position: absolute;
-  left: -150%;
-  right: -150%;
-  top: 0;
-  height: 300%;
-  transform-origin: 50% 0%;
-  transform: rotateX(72deg) translateY(0);
-  background-image:
-    linear-gradient(to bottom, var(--grid) 2px, transparent 2px),
-    linear-gradient(to right, var(--grid) 2px, transparent 2px);
-  background-size: 40px 40px;
-  opacity: 0.6;
+body.gotham-speaking .night { opacity: 1 }
+.night-clouds {
+  background:
+    radial-gradient(ellipse 40% 12% at 70% 18%, rgba(120, 130, 150, 0.18), transparent),
+    radial-gradient(ellipse 50% 10% at 30% 28%, rgba(90, 100, 120, 0.15), transparent),
+    radial-gradient(ellipse 30% 14% at 72% 16%, rgba(242, 182, 48, 0.22), transparent 70%);
+}
+.night-beam {
+  background: conic-gradient(from 27deg at 18% 110%, transparent 0deg, rgba(242, 200, 90, 0.1) 3deg,
+    rgba(242, 200, 90, 0.16) 6deg, rgba(242, 200, 90, 0.1) 9deg, transparent 12deg);
+}
+.gotham-sky .night-skyline {
+  top: auto;
+  height: 300px;
+  background: url('/theme/gotham-skyline.svg') bottom / 100% 100% no-repeat;
+}
+.gotham-sky .night-rain {
+  inset: -60px 0 0 0;
+  background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(200, 210, 230, 0.05) 22px 23px);
   will-change: transform;
-  animation: retroGrid 1.6s linear infinite;
+  animation: nightRain 0.7s linear infinite;
 }
-
-@keyframes retroGrid {
-  from { transform: rotateX(72deg) translateY(0) }
-  to   { transform: rotateX(72deg) translateY(40px) }
+@keyframes nightRain {
+  from { transform: translate(0, 0) }
+  to   { transform: translate(-16px, 60px) }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .retro-grid { animation: none }
+  .gotham-sky .night-rain { animation: none }
+  .night { transition: none }
 }
 
 .scene {
@@ -148,8 +146,8 @@ body::after {
   color: var(--accent);
   transition: color 600ms ease;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 8px;
+  letter-spacing: 0.16em;
+  font-size: 11px;
 }
 
 .corner {
@@ -178,18 +176,20 @@ body::after {
 .brand-mark {
   display: block;
   font-family: var(--font-brand);
-  font-size: 20px;
+  font-size: 40px;
   font-weight: 400;
-  letter-spacing: 0.12em;
+  line-height: 1;
+  letter-spacing: 0.3em;
   color: var(--logo);
-  text-shadow: 3px 3px 0 var(--logo-shadow);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--logo) 35%, transparent);
+  transition: color 0.9s ease, text-shadow 0.9s ease;
 }
 
 .brand-sub {
   display: block;
   margin-top: 12px;
-  font-size: 7px;
-  letter-spacing: 0.16em;
+  font-size: 9px;
+  letter-spacing: 0.22em;
   opacity: 0.42;
 }
 
@@ -393,10 +393,10 @@ body::after {
   bottom: 88px;
   transform: translateX(-50%);
   font-family: var(--font-big);
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.8;
   text-transform: none;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--text);
   opacity: 0.85;
   max-width: 66vw;
@@ -409,7 +409,7 @@ body::after {
   bottom: 52px;
   transform: translateX(-50%);
   color: #ff6b6b;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.6;
   text-transform: none;
   letter-spacing: 0.04em;
@@ -800,7 +800,7 @@ kbd {
 .hud-metric {
   display: block;
   font-family: var(--font-big);
-  font-size: 34px;
+  font-size: 40px;
   line-height: 1;
   color: var(--text);
   text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 65%, transparent);
@@ -901,37 +901,42 @@ kbd {
   z-index: 7;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, #0a0a2e 0%, #000010 70%);
+  background:
+    repeating-linear-gradient(170deg, transparent 0 34px, rgba(255, 255, 255, 0.025) 34px 58px),
+    radial-gradient(ellipse at center, #161616 0%, #050505 70%);
   border: 0;
   cursor: pointer;
   font-family: inherit;
-  color: #ffde00;
+  color: #eeeeee;
 }
 
 .ignition-label {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .ignition-word {
   font-family: var(--font-big);
-  font-size: 18px;
-  letter-spacing: 0.52em;
-  text-indent: 0.52em; /* balance the trailing letter-space */
-  text-shadow: 0 0 30px rgba(255, 222, 0, 0.7);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em; /* balance the trailing letter-space */
+  text-shadow: 0 0 30px rgba(255, 255, 255, 0.25);
+  transition: color 0.4s ease, text-shadow 0.4s ease;
 }
 
 .ignition-sub {
-  font-size: 9px;
-  letter-spacing: 0.28em;
-  opacity: 0.4;
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  opacity: 0.45;
   text-transform: uppercase;
 }
 
 .ignition:hover .ignition-word {
-  text-shadow: 0 0 44px rgba(255, 222, 0, 1);
+  color: var(--gold);
+  text-shadow: 0 0 44px rgba(242, 182, 48, 0.8);
 }
 
 /* ------------------------------------------------------------------- boot */
@@ -945,81 +950,91 @@ kbd {
   overflow: hidden;
 }
 
-/* The 8-bit arcade boot (src/ui/Boot.tsx). Every animation here moves in
-   hard steps rather than smooth tweens, like old arcade hardware. */
+/* The Gotham boot (src/ui/Boot.tsx): system lines fade in, the logo is lit
+   by a passing spotlight, a thin gold line fills, then ONLINE. Smooth fades
+   only; nothing here repaints more than a few elements. */
 
-.arc-rom {
+.gb-log {
   position: absolute;
   top: 14%;
   left: min(9vw, 140px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  font-size: 12px;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
   color: var(--text);
+  opacity: 0.55;
 }
+.gb-log > div { animation: gbFade 0.35s ease both }
 
-.arc-cursor {
-  display: inline-block;
-  width: 12px;
-  height: 14px;
-  background: var(--accent);
-  animation: arcBlink 0.5s steps(1) infinite;
-}
-
-.arc-center {
+.gb-center {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 34px;
+  gap: 28px;
 }
 
-.arc-logo {
-  font-size: clamp(24px, 4.4vw, 52px);
-  letter-spacing: 0.08em;
-  color: var(--logo);
-  text-shadow: 5px 5px 0 var(--logo-shadow);
-  animation: arcDrop 0.4s steps(4) both;
+.gb-logo {
+  position: relative;
+  font-family: var(--font-brand);
+  font-size: clamp(48px, 8vw, 110px);
+  line-height: 1;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #f2f2f2;
+  animation: gbFade 0.6s ease both;
 }
-
-.arc-bar {
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border: 3px solid var(--accent);
-}
-.arc-cell {
-  width: 18px;
-  height: 18px;
-  background: transparent;
-}
-.arc-cell[data-on='1'] { background: var(--accent); }
-
-.arc-ready {
-  font-size: 22px;
-  color: var(--accent);
-  animation: arcBlink 0.4s steps(1) infinite;
-}
-
-.arc-credit {
+/* The spotlight sweeping across the logo, gold at its centre. */
+.gb-logo::after {
+  content: '';
   position: absolute;
-  bottom: 9%;
-  font-size: 9px;
-  color: var(--text);
-  opacity: 0.6;
+  inset: -40% -20%;
+  background: radial-gradient(ellipse 18% 60% at 50% 50%, rgba(242, 182, 48, 0.35), transparent 70%);
+  mix-blend-mode: screen;
+  animation: gbSweep 1.3s ease-in-out both;
 }
 
-@keyframes arcBlink { 50% { opacity: 0 } }
-@keyframes arcDrop {
-  from { transform: translateY(-60px); opacity: 0 }
-  to   { transform: translateY(0); opacity: 1 }
+.gb-line {
+  width: min(420px, 60vw);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
 }
+.gb-line > span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+  transform-origin: left;
+  transition: transform 0.1s linear;
+}
+
+.gb-ready {
+  font-size: 16px;
+  letter-spacing: 0.6em;
+  text-indent: 0.6em;
+  color: var(--gold);
+  animation: gbFade 0.4s ease both;
+}
+
+@keyframes gbFade {
+  from { opacity: 0; transform: translateY(6px) }
+  to   { opacity: 1; transform: none }
+}
+@keyframes gbSweep {
+  from { transform: translateX(-70%); opacity: 0 }
+  30%  { opacity: 1 }
+  to   { transform: translateX(70%); opacity: 0.2 }
+}
+@keyframes gbBreathe { 50% { opacity: 0.55 } }
 
 @media (prefers-reduced-motion: reduce) {
-  .arc-logo, .arc-ready, .arc-cursor { animation: none }
+  .gb-log > div, .gb-logo, .gb-logo::after, .gb-ready { animation: none }
 }
 
 @media (max-width: 900px) {
@@ -1887,9 +1902,9 @@ kbd {
   .hands-live::before { animation: none }
 }
 
-/* PRESS START blinks in hard steps, arcade-style. Plain CSS on purpose:
-   see the note in Ignition.tsx about framer animations that never end. */
-.ignition-word { animation: arcBlink 1s steps(1) infinite }
+/* The start word breathes slowly. Plain CSS on purpose: see the note in
+   Ignition.tsx about framer animations that never end. */
+.ignition-word { animation: gbBreathe 3.2s ease-in-out infinite }
 
 @media (prefers-reduced-motion: reduce) {
   .ignition-word { animation: none }

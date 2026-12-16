@@ -40,7 +40,7 @@ export function Ignition({ onStart }: { onStart: () => void }) {
   return (
     <button className="ignition" onClick={onStart}>
       <span className="ignition-label">
-        <span className="ignition-word">PRESS START</span>
+        <span className="ignition-word">J.A.R.V.I.S.</span>
         <span className="ignition-sub">click, or clap, to power up</span>
       </span>
     </button>
