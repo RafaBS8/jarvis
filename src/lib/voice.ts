@@ -149,6 +149,11 @@ const TRAILS = /[,;:–—-]$/
  */
 const SELF_GUARD_MS = 350
 
+/** Quiet gap that ends a phrase in the browser recogniser, once every word is
+ *  final, and while the last words are still interim. */
+const SILENCE_FINAL_MS = 400
+const SILENCE_INTERIM_MS = 700
+
 /**
  * A quiet gap this long with a finished-looking sentence ends the turn.
  *
@@ -159,9 +164,9 @@ const SELF_GUARD_MS = 350
  * more clause. Making it generous here is what would make every ordinary
  * question feel slow.
  */
-const SETTLE_MS = 250
+const SETTLE_MS = 150
 /** ...and this long when the sentence is plainly unfinished. */
-const CONTINUE_MS = 1600
+const CONTINUE_MS = 1200
 /**
  * Nothing is held longer than this in total. A ceiling rather than a timer:
  * without it, someone who ends every clause on "and" could hold a turn open
@@ -693,9 +698,12 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
 
   const bumpSilence = () => {
     clearSilence()
-    // Endpoint on a short quiet gap; the ElevenLabs path tunes this more
-    // finely, but a fixed window is plenty for the fallback.
-    silenceTimer = setTimeout(emit, 900)
+    // Endpoint on a short quiet gap. When everything heard so far is final,
+    // Chrome has already decided the phrase is over, so a short wait only has
+    // to catch a breath before the next clause. With words still interim it
+    // might be mid-word, so wait longer. This used to be a flat 900ms, which
+    // was most of the dead air between a question and the answer.
+    silenceTimer = setTimeout(emit, interim.trim() ? SILENCE_INTERIM_MS : SILENCE_FINAL_MS)
   }
 
   const onResult = (e: any) => {

@@ -160,6 +160,13 @@ const ABBREVIATION =
  */
 const MAX_UNSPOKEN = 220
 
+/** A clause break inside the first sentence: comma, semicolon, colon or dash
+ *  followed by a space. Commas inside numbers ("1,500") have no space after. */
+const FIRST_CLAUSE = /[,;:–—]\s/
+/** Shorter than this and the opening clause is not worth a pause of its own
+ *  ("Yes, sir" is spoken whole with what follows). */
+const FIRST_CLAUSE_MIN = 24
+
 // ---------------------------------------------------------------------------
 // Voice selection
 // ---------------------------------------------------------------------------
@@ -379,6 +386,10 @@ export function createSpeaker(): Speaker {
   let cancelled = false
   let outLevel = 0
   let pumping = false
+  /** Streamed text has been queued for this answer. */
+  let enqueuedText = false
+  /** The opening clause has already been sent ahead on its own. */
+  let openedEarly = false
 
   let currentAudio: HTMLAudioElement | null = null
   let nativeInFlight = false
@@ -718,11 +729,33 @@ export function createSpeaker(): Speaker {
           const next = SENTENCE_END.exec(rest)!
           const wider = cut + next.index + next[0].length
           enqueue(buffer.slice(0, wider))
+          enqueuedText = true
           buffer = buffer.slice(wider)
           continue
         }
         enqueue(candidate)
+        enqueuedText = true
         buffer = buffer.slice(cut)
+      }
+
+      // The first words of an answer are the ones the user is waiting on in
+      // silence. Rather than hold them until the whole first sentence is
+      // written, speak the opening clause as soon as a comma, colon or
+      // semicolon closes it. Only once per answer, and only past a few words,
+      // so it never chops the reply into a stutter.
+      if (!openedEarly) {
+        if (enqueuedText) {
+          openedEarly = true
+        } else {
+          const from = FIRST_CLAUSE_MIN - 1
+          const m = FIRST_CLAUSE.exec(buffer.slice(from))
+          if (m) {
+            const cut = from + m.index + m[0].length
+            openedEarly = true
+            enqueue(buffer.slice(0, cut))
+            buffer = buffer.slice(cut)
+          }
+        }
       }
 
       // Unpunctuated prose would otherwise sit here silently until the answer

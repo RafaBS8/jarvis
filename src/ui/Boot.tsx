@@ -2,33 +2,48 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 
 /**
- * The start-up screen, in the Gotham theme.
+ * The start-up screen: JARVIS's HUD powering up over a Gotham night.
  *
- * Three quick beats, about three seconds in total:
- *   1. a few system lines fade in, one by one;
- *   2. the J.A.R.V.I.S. logo appears, lit by a passing gold spotlight, while
- *      a thin gold line fills underneath it;
- *   3. ONLINE, then the live interface takes over.
+ * Half Iron Man workshop, half Gotham rooftop, about three seconds in total:
+ *   1. the gold targeting rings draw themselves in around the centre while
+ *      the city skyline rises out of the dark and a searchlight swings up;
+ *   2. system checks tick down the left, a power readout climbs on the right;
+ *   3. J.A.R.V.I.S. stands in the middle of the rings, lit in gold, and
+ *      ONLINE hands over to the live interface.
  *
- * Only a handful of elements fade and slide, all in CSS, so it costs next to
- * nothing to run. The timing lives in T below; App.tsx waits BOOT_MS before
- * handing over.
+ * The whole thing keeps the look of its final frame: gold rings, wide and
+ * dim behind the logo, with the logo in from early on.
+ *
+ * Everything moves in CSS (stroke dash, transform, opacity), so the browser
+ * runs it on the compositor and the page costs next to nothing while it
+ * plays. React only re-renders for the power counter, in coarse 100 ms steps.
+ * The timing lives in T below and in the animation delays in index.css
+ * (.jb-*); App.tsx waits BOOT_MS before handing over.
  */
 
 /** Stage boundaries in milliseconds from power-on. */
-const T = { logo: 1100, ready: 2500 }
+const T = { logo: 700, power: 1900, ready: 2400 }
 
 /** How long App waits for this screen before the live interface appears. */
 export const BOOT_MS = 3200
 
-const LOG = ['Secure link ..... established', 'Voice ..... online', 'Systems ..... nominal']
+const CHECKS = [
+  ['Speech core', 'OK'],
+  ['Neural link', 'OK'],
+  ['Gotham grid', 'ONLINE'],
+  ['Threat matrix', 'CLEAR'],
+  ['Voice print', 'VERIFIED'],
+]
+
+/** Tick marks around the outer ring: every 6 degrees, longer every 30. */
+const TICKS = Array.from({ length: 60 }, (_, i) => i * 6)
 
 export function Boot() {
   const phase = useStore((s) => s.phase)
   const [t, setT] = useState(0)
 
   // One wall-clock timer (not requestAnimationFrame, which stalls in a
-  // background tab), ticking in coarse 100 ms steps: the fades themselves are
+  // background tab), ticking in coarse 100 ms steps: the motion itself is
   // CSS, so this only has to decide which beat is showing.
   useEffect(() => {
     if (phase !== 'boot') {
@@ -43,26 +58,75 @@ export function Boot() {
 
   if (phase !== 'boot') return null
 
-  const lines = Math.min(LOG.length, Math.floor(t / (T.logo / (LOG.length + 1))))
-  const fill = Math.max(0, Math.min(1, (t - T.logo) / (T.ready - T.logo - 200)))
+  const power = Math.round(Math.min(1, t / T.power) ** 0.7 * 100)
+  const showLogo = t >= T.logo
+  const locked = t >= T.ready
 
   return (
-    <div className="boot boot-gotham">
-      {t < T.logo ? (
-        <div className="gb-log">
-          {LOG.slice(0, lines).map((l) => (
-            <div key={l}>{l}</div>
+    <div className={`boot boot-jb${locked ? ' jb-locked' : ''}`}>
+      {/* Gotham behind it all: sky, searchlight, skyline, rain. */}
+      <div className="jb-sky" />
+      <div className="jb-beam" />
+      <div className="jb-city" />
+      <div className="jb-rain" />
+
+      {/* JARVIS in front: the targeting rings. */}
+      <svg className="jb-rings" viewBox="-200 -200 400 400" aria-hidden="true">
+        <circle className="jb-r jb-r1" r="182" pathLength="100" />
+        <g className="jb-ticks">
+          {TICKS.map((a) => (
+            <line
+              key={a}
+              x1="0"
+              y1={a % 30 === 0 ? -168 : -175}
+              x2="0"
+              y2="-182"
+              transform={`rotate(${a})`}
+            />
           ))}
+        </g>
+        <circle className="jb-r jb-r2" r="150" pathLength="100" />
+        <g className="jb-spin">
+          <circle className="jb-arc jb-arc1" r="132" pathLength="100" />
+          <circle className="jb-arc jb-arc2" r="132" pathLength="100" />
+        </g>
+        <g className="jb-spin-rev">
+          <circle className="jb-arc jb-arc3" r="112" pathLength="100" />
+        </g>
+        <circle className="jb-r jb-r3" r="92" pathLength="100" />
+      </svg>
+
+      <div className="jb-checks">
+        <div className="jb-head">System diagnostics</div>
+        {CHECKS.map(([name, state], i) => (
+          <div key={name} className="jb-check" style={{ animationDelay: `${300 + i * 220}ms` }}>
+            <span>{name}</span>
+            <span className="jb-dots" />
+            <span className="jb-state">{state}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="jb-readout">
+        <div className="jb-head">Power</div>
+        <div className="jb-power">
+          {power}
+          <small>%</small>
         </div>
-      ) : (
-        <div className="gb-center">
-          <div className="gb-logo">J.A.R.V.I.S.</div>
-          {t < T.ready ? (
-            <div className="gb-line">
-              <span style={{ transform: `scaleX(${fill})` }} />
-            </div>
+        <div className="jb-bar">
+          <span style={{ transform: `scaleX(${power / 100})` }} />
+        </div>
+        <div className="jb-meta">Sector 07 · Night watch</div>
+        <div className="jb-meta">40.7128 N · 74.0060 W</div>
+      </div>
+
+      {showLogo && (
+        <div className="jb-center">
+          <div className="jb-logo">J.A.R.V.I.S.</div>
+          {t >= T.ready ? (
+            <div className="jb-ready">Online · Gotham</div>
           ) : (
-            <div className="gb-ready">ONLINE</div>
+            <div className="jb-sub">Just a rather very intelligent system</div>
           )}
         </div>
       )}

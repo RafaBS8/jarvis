@@ -13,10 +13,20 @@
  * `npm start -- --open` (start.bat on Windows does this for you).
  */
 
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import process from 'node:process'
-import { cpSync, createWriteStream, existsSync, mkdirSync } from 'node:fs'
-import { resolve as resolvePath } from 'node:path'
+import { createHash } from 'node:crypto'
+import {
+  cpSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { join, resolve as resolvePath } from 'node:path'
 
 /**
  * A copy of everything on screen, in a file.
@@ -98,6 +108,68 @@ const writes = process.argv.includes('--writes')
 // --open: open the interface in the browser once the dev server is up (used by
 // start.bat). Set BROWSER=chrome to pick Chrome rather than the default browser.
 const openBrowser = process.argv.includes('--open')
+
+/**
+ * --dev (or JARVIS_DEV=1): run Vite's development server, which reloads the
+ * page on every code change. Without it the launcher serves a built copy of
+ * the page from dist/, which loads much faster but only changes on a rebuild.
+ */
+const devMode = process.argv.includes('--dev') || process.env.JARVIS_DEV === '1'
+
+/** Newest modification time under a path, in ms. */
+function newest(path) {
+  if (!existsSync(path)) return 0
+  const st = statSync(path)
+  if (!st.isDirectory()) return st.mtimeMs
+  let max = st.mtimeMs
+  for (const name of readdirSync(path)) max = Math.max(max, newest(join(path, name)))
+  return max
+}
+
+/**
+ * What the built page is made from: the code, the static files, the build
+ * settings and every VITE_ setting (they are baked in at build time, so
+ * switching JARVIS_LANG has to rebuild). Any change gives a new fingerprint.
+ */
+function fingerprint(env) {
+  const inputs = ['src', 'public', 'index.html', 'vite.config.ts', 'package-lock.json', '.env', '.env.local']
+  const vite = Object.entries({ ...process.env, ...env })
+    .filter(([k]) => k.startsWith('VITE_'))
+    .sort()
+  return createHash('sha1')
+    .update(JSON.stringify({ times: inputs.map(newest), vite }))
+    .digest('hex')
+}
+
+function buildIfStale(env) {
+  const stampFile = 'dist/.jarvis-build'
+  const want = fingerprint(env)
+  let have = ''
+  try {
+    have = readFileSync(stampFile, 'utf8').trim()
+  } catch {
+    /* never built */
+  }
+  if (have === want && existsSync('dist/index.html')) {
+    console.log('  the page is already built and up to date.')
+    return
+  }
+  console.log('  building the page (only after an update, takes a few seconds)...')
+  const t0 = Date.now()
+  const out = spawnSync(process.execPath, [VITE, 'build', '--logLevel', 'error'], {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+  })
+  if (out.status !== 0) {
+    process.stderr.write(out.stdout ?? '')
+    process.stderr.write(out.stderr ?? '')
+    console.error('\n  the build failed (above). Try: npm start -- --dev')
+    process.exit(1)
+  }
+  writeFileSync(stampFile, want)
+  console.log(`  built in ${((Date.now() - t0) / 1000).toFixed(1)}s.`)
+}
 
 // A dim label per process, so the interleaved logs stay readable.
 const paint = (tag, colour) => (line) =>
@@ -181,9 +253,20 @@ run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 // The face only sees VITE_ variables, so the one language setting is handed to
 // both halves here: the bridge reads JARVIS_LANG, the page VITE_JARVIS_LANG.
 const faceEnv = process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}
-run('face', process.execPath, ['node_modules/vite/bin/vite.js', ...(openBrowser ? ['--open'] : [])], '35', faceEnv)
+const VITE = 'node_modules/vite/bin/vite.js'
+const openArgs = openBrowser ? ['--open'] : []
+
+if (devMode) {
+  run('face', process.execPath, [VITE, ...openArgs], '35', faceEnv)
+} else {
+  // The built version: one bundled script instead of hundreds of separate
+  // modules, so the page opens a few seconds sooner and uses less memory.
+  // Rebuilt only when something it is made from has changed.
+  buildIfStale(faceEnv)
+  run('face', process.execPath, [VITE, 'preview', '--strictPort', ...openArgs], '35', faceEnv)
+}
 
 console.log(
-  '\nWhen it says the dev server is ready, open the URL it prints in Chrome,\n' +
-    'click PRESS START, and say "Hey Jarvis". Ctrl-C stops everything.\n',
+  '\nWhen the face says it is ready, open the URL it prints in Chrome,\n' +
+    'click START, and say "Hey Jarvis". Ctrl-C stops everything.\n',
 )

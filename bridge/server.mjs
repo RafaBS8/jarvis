@@ -200,6 +200,27 @@ const MODEL = process.env.JARVIS_MODEL?.trim() || 'sonnet'
 const EFFORT = process.env.JARVIS_EFFORT?.trim() || 'medium'
 
 /**
+ * Quick mode. A question like "what time is it" or "how are you" gains nothing
+ * from the extra thinking 'medium' buys, and it is exactly the kind of question
+ * where a second of dead air shows most. Short questions that ask for no work
+ * (no searching, opening, sending, writing, comparing...) are answered at
+ * 'low' effort; everything else keeps EFFORT. JARVIS_QUICK=0 turns it off.
+ */
+const QUICK = process.env.JARVIS_QUICK?.trim() !== '0'
+
+/** Words that mean the question wants real work done, in English and Spanish. */
+const WORK_WORDS =
+  /\b(search|find|look ?up|check|open|send|mail|email|write|draft|create|make|build|compare|explain|research|summar|analy|plan|calendar|schedule|remind|read|show|camera|browse|navigate|website|page|weather|news|price|busca|encuentra|mira|comprueba|abre|env[ií]a|correo|escribe|redacta|crea|haz|compara|expl[ií]ca|investiga|resum|analiza|planifica|calendario|agenda|recu[eé]rda|lee|muestra|ense[ñn]a|c[aá]mara|navega|web|p[aá]gina|clima|noticias|precio)/i
+
+/** The effort a question gets: low for small talk, EFFORT for everything else. */
+function effortFor(text, base = EFFORT) {
+  if (!QUICK || base === 'low') return base
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (words.length > 14 || WORK_WORDS.test(text)) return base
+  return 'low'
+}
+
+/**
  * Every MCP server Claude Code has configured, read out of its own config.
  *
  * This does two jobs. The HUD wants the names while the boot animation plays,
@@ -1120,7 +1141,7 @@ if (!LOOPBACK) {
 console.log(
   `[jarvis] speech ${elevenKey() ? 'via ElevenLabs (key from MCP config)' : 'using browser fallback voice'}`,
 )
-console.log(`[jarvis] model ${MODEL} · effort ${EFFORT} · language ${LANG} · memory ${MEMORY ? 'on' : 'off'}`)
+console.log(`[jarvis] model ${MODEL} · effort ${EFFORT}${QUICK && EFFORT !== 'low' ? ' (low for quick questions)' : ''} · language ${LANG} · memory ${MEMORY ? 'on' : 'off'}`)
 console.log(
   `[jarvis] MCP servers from config: ${Object.keys(MCP_SERVERS).join(', ') || 'none'}` +
     (ACCOUNT_CONNECTORS ? ' · account connectors ON' : ' · account connectors off'),
@@ -1207,6 +1228,13 @@ wss.on('connection', (socket) => {
   let answering = null
   /** The text of the question being answered, for the memory of this conversation. */
   let asked = null
+  /** When the question reached the agent, and when its first word came back.
+   *  Logged per turn so jarvis-log.txt shows where the time goes. */
+  let turnStartedAt = 0
+  let firstWordAt = 0
+  let turnTools = 0
+  /** The effort level the session is set to right now. */
+  let currentEffort = EFFORT
   const sendTurn = (msg) => send({ ...msg, ask: answering })
 
   /**
@@ -1276,6 +1304,9 @@ wss.on('connection', (socket) => {
    * deadlocked assistant is not.
    */
   let settling = Promise.resolve()
+  /** Questions are handed over strictly in the order they arrived, even when
+   *  one waits a moment for an effort change. */
+  let asking = Promise.resolve()
   let finishTurn = null
 
   /**
@@ -1474,12 +1505,14 @@ wss.on('connection', (socket) => {
               ev.delta?.type === 'text_delta' &&
               ev.delta.text
             ) {
+              if (turnStartedAt && !firstWordAt) firstWordAt = Date.now()
               sendTurn({ type: 'text', delta: ev.delta.text })
             }
             if (
               ev?.type === 'content_block_start' &&
               ev.content_block?.type === 'tool_use'
             ) {
+              turnTools++
               announceTool(ev.content_block.id, ev.content_block.name)
             }
             break
@@ -1548,6 +1581,14 @@ wss.on('connection', (socket) => {
                 message: RESULT_FAILURES[msg.subtype] ?? RESULT_FAILURES.default,
               })
             }
+            if (turnStartedAt) {
+              const secs = (t) => ((t - turnStartedAt) / 1000).toFixed(1) + 's'
+              console.log(
+                `[jarvis] timing: first word ${firstWordAt ? secs(firstWordAt) : '-'}` +
+                  ` · done ${secs(Date.now())} · tools ${turnTools} · effort ${currentEffort}`,
+              )
+              turnStartedAt = 0
+            }
             cancelledAsk = null
             // Whatever was waiting on this turn to finish can go now. This is
             // the only place a turn is genuinely over.
@@ -1610,9 +1651,25 @@ wss.on('connection', (socket) => {
        */
       const text = msg.text
       const id = typeof msg.id === 'string' ? msg.id : null
-      void settling.then(() => {
+      asking = Promise.all([asking, settling.catch(() => {})]).then(async () => {
+        const effort = effortFor(text)
+        if (effort !== currentEffort) {
+          try {
+            // Bounded: a slow control request must never hold up the answer.
+            await Promise.race([
+              session.applyFlagSettings({ effortLevel: effort }),
+              new Promise((resolve) => setTimeout(resolve, 300)),
+            ])
+            currentEffort = effort
+          } catch (err) {
+            console.error('[jarvis] could not change effort:', err?.message ?? err)
+          }
+        }
         answering = id
         asked = text
+        turnStartedAt = Date.now()
+        firstWordAt = 0
+        turnTools = 0
         if (deliver) {
           const resolve = deliver
           deliver = null
