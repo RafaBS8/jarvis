@@ -28,6 +28,7 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { openRemote, proxyError, vetTarget, PROXY_UA } from './net.mjs'
 import { renderPage } from './page.mjs'
+import { neuralVoice } from './neural-voice.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -323,6 +324,9 @@ const VOICE_SPEED = (() => {
   const value = Number((process.env.JARVIS_VOICE_SPEED ?? '').trim().replace(',', '.'))
   return Math.min(1.2, Math.max(0.7, process.env.JARVIS_VOICE_SPEED?.trim() && Number.isFinite(value) ? value : 1.15))
 })()
+
+/** The natural Microsoft voice, used for /tts when there is no ElevenLabs key. */
+const NEURAL = neuralVoice({ lang: LANG })
 
 /**
  * The agent's working directory, and the only folder its file tools may use
@@ -805,9 +809,13 @@ const handleRequest = async (req, res) => {
     // with a key the app transcribes with Scribe and speaks with ElevenLabs;
     // without one it falls back to the browser's own recogniser and voice, so a
     // student with nothing configured still has a working assistant.
+    // Speech out also works without a key: the free Microsoft neural voice
+    // (neural-voice.mjs) sounds far more natural than the browser's own.
     const eleven = Boolean(elevenKey())
+    const tts = eleven || NEURAL.available()
+    const voice = eleven ? 'ElevenLabs' : tts ? NEURAL.voice.replace(/^\w\w-\w\w-|Neural$/g, '') : ''
     res.writeHead(200, { ...cors, 'content-type': 'application/json' })
-    return res.end(JSON.stringify({ ok: true, tts: eleven, stt: eleven }))
+    return res.end(JSON.stringify({ ok: true, tts, stt: eleven, voice }))
   }
 
   // Serve local image files to the page. Screenshots and generated art land on
@@ -931,9 +939,9 @@ const handleRequest = async (req, res) => {
 
   if (req.method === 'POST' && req.url === '/tts') {
     const key = elevenKey()
-    if (!key) {
+    if (!key && !NEURAL.available()) {
       res.writeHead(503, cors)
-      return res.end('no elevenlabs key')
+      return res.end('no speech engine')
     }
     // A spoken line is a few hundred bytes. Anything approaching this is not a
     // sentence, and buffering it unbounded would let one request eat the heap.
@@ -963,6 +971,26 @@ const handleRequest = async (req, res) => {
     if (!text) {
       res.writeHead(400, cors)
       return res.end('no text')
+    }
+    if (!key) {
+      // Headers wait for the first piece of audio, so a voice that fails
+      // outright still answers with an error and the page can fall back to the
+      // browser voice for this sentence.
+      let started = false
+      try {
+        await NEURAL.speak(String(text), (chunk) => {
+          if (!started) {
+            started = true
+            res.writeHead(200, { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-cache' })
+          }
+          res.write(chunk)
+        })
+        return res.end()
+      } catch (err) {
+        if (started) return res.end()
+        res.writeHead(502, cors)
+        return res.end(String(err?.message ?? err))
+      }
     }
     try {
       const upstream = await fetch(

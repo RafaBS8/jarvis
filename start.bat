@@ -21,6 +21,14 @@ rem set JARVIS_EFFORT=high
 rem Language Jarvis listens and speaks in: en (English, default) or es (Spanish):
 rem set JARVIS_LANG=es
 
+rem Jarvis speaks with Microsoft's free neural voice (Ryan, British), which
+rem sounds like a person. Pick another one by name, for example
+rem en-GB-ThomasNeural (the other British male voice):
+rem set JARVIS_VOICE=en-GB-RyanNeural
+
+rem Back to the old built-in browser voice:
+rem set JARVIS_TTS=browser
+
 rem How fast Jarvis talks. 1.15 (the default) is a natural pace, 1.0 is
 rem calmer, 1.3 is brisk. Remove "rem " and change the number to adjust:
 rem set JARVIS_VOICE_SPEED=1.15
