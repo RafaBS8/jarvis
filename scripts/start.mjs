@@ -252,7 +252,11 @@ run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 // not need shell:true (which would break the argument handling above).
 // The face only sees VITE_ variables, so the one language setting is handed to
 // both halves here: the bridge reads JARVIS_LANG, the page VITE_JARVIS_LANG.
-const faceEnv = process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}
+// Same for JARVIS_VOICE_SPEED.
+const faceEnv = {
+  ...(process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}),
+  ...(process.env.JARVIS_VOICE_SPEED ? { VITE_JARVIS_VOICE_SPEED: process.env.JARVIS_VOICE_SPEED } : {}),
+}
 const VITE = 'node_modules/vite/bin/vite.js'
 const openArgs = openBrowser ? ['--open'] : []
 

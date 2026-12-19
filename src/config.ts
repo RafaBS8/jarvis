@@ -90,6 +90,25 @@ export const LANG: 'en' | 'es' = /^(es|spa|spanish|espa)/i.test(
 export const LOCALE = LANG === 'es' ? 'es-ES' : 'en-GB'
 
 /**
+ * How fast he talks. 1 is each voice engine's normal pace; the default 1.15
+ * is a natural conversational pace (about 160 words a minute on the browser
+ * voice). Set JARVIS_VOICE_SPEED in start.bat (the launcher hands it to the
+ * page as VITE_JARVIS_VOICE_SPEED): 1.0 is calmer, 1.3 is brisk. Kept between
+ * 0.7 and 1.6 so a typo cannot make him crawl or gabble.
+ */
+export const VOICE_SPEED: number = (() => {
+  const raw = str(import.meta.env.VITE_JARVIS_VOICE_SPEED)
+  const fallback = 1.15
+  if (raw === undefined) return fallback
+  const value = Number(raw.replace(',', '.'))
+  if (!Number.isFinite(value)) {
+    console.warn(`[jarvis] VITE_JARVIS_VOICE_SPEED="${raw}" is not a number — using ${fallback}.`)
+    return fallback
+  }
+  return Math.min(1.6, Math.max(0.7, value))
+})()
+
+/**
  * Speech output engine.
  *
  * false (default) — the browser's own speechSynthesis. Runs on-device, so
