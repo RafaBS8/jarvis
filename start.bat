@@ -21,6 +21,10 @@ rem set JARVIS_EFFORT=high
 rem Language Jarvis listens and speaks in: en (English, default) or es (Spanish):
 rem set JARVIS_LANG=es
 
+rem How fast Jarvis talks. 1.15 (the default) is a natural pace, 1.0 is
+rem calmer, 1.3 is brisk. Remove "rem " and change the number to adjust:
+rem set JARVIS_VOICE_SPEED=1.15
+
 rem Quick mode: short chit-chat ("how are you", "tell me a joke") is answered
 rem with low effort so it comes back faster. Everything else keeps the effort
 rem above. Remove "rem " to turn quick mode off:

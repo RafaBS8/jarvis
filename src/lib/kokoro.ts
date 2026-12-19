@@ -15,7 +15,7 @@
  * isn't waiting on it, and anything that goes wrong falls back to Daniel.
  */
 
-import { KOKORO_VOICE } from '../config'
+import { KOKORO_VOICE, VOICE_SPEED } from '../config'
 
 type Kokoro = {
   generate: (
@@ -116,9 +116,8 @@ export async function speak(text: string): Promise<string | null> {
   try {
     const audio = await tts.generate(text, {
       voice,
-      // Slightly under natural pace — the character is never hurried, and the
-      // steadiness is most of the characterisation.
-      speed: 0.95,
+      // Natural conversational pace by default; JARVIS_VOICE_SPEED tunes it.
+      speed: VOICE_SPEED,
     })
     failures = 0
     return URL.createObjectURL(audio.toBlob())

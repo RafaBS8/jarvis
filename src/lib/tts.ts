@@ -7,6 +7,7 @@ import {
   BRIDGE_HTTP_URL,
   LANG,
   LOCALE,
+  VOICE_SPEED,
 } from '../config'
 import * as kokoro from './kokoro'
 import { caps } from './capabilities'
@@ -527,10 +528,10 @@ export function createSpeaker(): Speaker {
       const voice = pickVoice()
       if (voice) u.voice = voice
       u.lang = voice?.lang ?? LOCALE
-      // Deliberate, and deliberately invariant — the character's pace does not
-      // change with stakes, and that steadiness is most of the effect. This
-      // lands around 130 wpm, below the median for film dialogue.
-      u.rate = 0.92
+      // Steady and invariant — the character's pace does not change with
+      // stakes. VOICE_SPEED (default 1.15) lands around 160 wpm, a natural
+      // conversational pace; the old 0.92 (~130 wpm) sounded sluggish.
+      u.rate = VOICE_SPEED
       // Mid-baritone, and *not* pushed lower for gravitas. The voice is
       // clarity-weighted rather than chest-weighted; dropping it further reads
       // as a film-trailer voiceover, which is the wrong character entirely.
@@ -840,7 +841,8 @@ async function fetchCloudAudio(text: string): Promise<string | null> {
             voice_settings: {
               stability: 0.4,
               similarity_boost: 0.75,
-              speed: 1.05,
+              // ElevenLabs accepts 0.7 to 1.2.
+              speed: Math.min(1.2, VOICE_SPEED),
             },
           }),
         },

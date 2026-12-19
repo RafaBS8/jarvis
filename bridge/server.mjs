@@ -315,6 +315,16 @@ const MEMORY = DISABLED.has('memory')
 const LANG = /^(es|spa|spanish|espa)/i.test(process.env.JARVIS_LANG?.trim() ?? '') ? 'es' : 'en'
 
 /**
+ * How fast the ElevenLabs voice talks, from JARVIS_VOICE_SPEED (the page reads
+ * the same setting). Default 1.15, a natural conversational pace; ElevenLabs
+ * accepts 0.7 to 1.2.
+ */
+const VOICE_SPEED = (() => {
+  const value = Number((process.env.JARVIS_VOICE_SPEED ?? '').trim().replace(',', '.'))
+  return Math.min(1.2, Math.max(0.7, process.env.JARVIS_VOICE_SPEED?.trim() && Number.isFinite(value) ? value : 1.15))
+})()
+
+/**
  * The agent's working directory, and the only folder its file tools may use
  * besides the temp directory and JARVIS_FILE_ROOTS.
  *
@@ -972,7 +982,7 @@ const handleRequest = async (req, res) => {
             voice_settings: {
               stability: 0.4,
               similarity_boost: 0.75,
-              speed: 1.05,
+              speed: VOICE_SPEED,
             },
           }),
         },
