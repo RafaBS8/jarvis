@@ -33,11 +33,11 @@ export function neuralVoice({ lang = 'en', env = process.env } = {}) {
 
   // The page's JARVIS_VOICE_SPEED is tuned for the browser voice, which is
   // naturally slow; the neural voices already speak at a conversational pace.
-  // So 1.15 (the default) maps to Ryan's own pace plus 5%, and every step up or
+  // So 1.15 (the default) maps to Ryan's own pace plus 10%, and every step up or
   // down from there moves him by the same amount.
   const raw = Number((env.JARVIS_VOICE_SPEED ?? '').trim().replace(',', '.'))
   const speed = env.JARVIS_VOICE_SPEED?.trim() && Number.isFinite(raw) ? raw : 1.15
-  const percent = Math.round(Math.min(50, Math.max(-30, (speed - 1.1) * 100)))
+  const percent = Math.round(Math.min(50, Math.max(-30, (speed - 1.05) * 100)))
   const rate = `${percent >= 0 ? '+' : ''}${percent}%`
 
   let client = null
