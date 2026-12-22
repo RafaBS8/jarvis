@@ -6,6 +6,8 @@ import { Ignition } from './ui/Ignition'
 import { GothamHud } from './ui/GothamHud'
 import { Diagnostics } from './ui/Diagnostics'
 import { Composer } from './ui/Composer'
+import { Confirm } from './ui/Confirm'
+import { LogPanel } from './ui/LogPanel'
 import { useStore } from './store'
 import { startVoice, type Voice, type VoiceMode } from './lib/voice'
 import { createSpeaker, cycleVoice, currentVoiceName } from './lib/tts'
@@ -29,13 +31,15 @@ import {
   watchConnection,
   watchReminders,
   watchBriefing,
+  watchLog,
+  watchConfirm,
   connectedLabels,
   usingBridge,
   type Msg,
 } from './lib/brain'
 import { startAnalyser, micLevel } from './lib/audio'
 import { probeCapabilities } from './lib/capabilities'
-import { env, LANG } from './config'
+import { env, LANG, ECHO_GUARD } from './config'
 
 /**
  * The conversation.
@@ -72,6 +76,10 @@ const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv)'
 const BARE_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}[\\s,.!?]*$`, 'i')
 /** A leading vocative on a real command: "Jarvis, what's the weather". */
 const LEADING_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}\\b[\\s,.:!?-]*`, 'i')
+
+/** Answers to "Shall I…?" when he is asking first. */
+const YES = /^(yes|yeah|yep|sure|do it|go ahead|go on|ok|okay|confirm|allow|please do|s[ií]|vale|hazlo|adelante|claro|de acuerdo|confirmo|permitir|venga)\b/i
+const NO = /^(no|nope|nah|don'?t|do not|cancel|stop|never ?mind|cancela|para|negativo|mejor no|d[eé]jalo)\b/i
 
 export default function App() {
   const store = useStore
@@ -230,6 +238,12 @@ export default function App() {
   const mode = (): VoiceMode => {
     // Muted with M: he hears nothing at all, not even his name.
     if (store.getState().muted) return 'deaf'
+    // Waiting for a yes or no: listen for it, and do not treat it as barge-in.
+    if (store.getState().confirm) return 'command'
+    // Echo guard: deaf while he speaks and for a moment after.
+    if (ECHO_GUARD && (store.getState().phase === 'speaking' || Date.now() < echoTail.current)) {
+      return 'deaf'
+    }
     switch (store.getState().phase) {
       case 'offline':
       case 'boot':
@@ -276,6 +290,8 @@ export default function App() {
    * immediately, whatever he was doing.
    */
   const onSpeechStart = () => {
+    // A yes or no to "Shall I…?" must not cut off the turn that asked.
+    if (store.getState().confirm) return
     clearIdle()
     const phase = store.getState().phase
     if (phase === 'offline' || phase === 'boot' || phase === 'dormant') return
@@ -298,6 +314,13 @@ export default function App() {
   }
 
   const onUtterance = (text: string) => {
+    const pending = store.getState().confirm
+    if (pending) {
+      const said = text.replace(LEADING_NAME, '').trim()
+      if (YES.test(said)) pending.answer(true)
+      else if (NO.test(said)) pending.answer(false)
+      return
+    }
     const phase = store.getState().phase
     if (phase === 'offline' || phase === 'boot' || phase === 'dormant') return
 
@@ -368,6 +391,8 @@ export default function App() {
 
   /** The briefing waiting for the boot to finish. */
   const briefing = useRef<string | null>(null)
+  /** Echo guard: the mic stays deaf until this time after he stops talking. */
+  const echoTail = useRef(0)
 
   // -- power on -------------------------------------------------------------
 
@@ -434,6 +459,29 @@ export default function App() {
           : `Sir, ${r.late ? 'a reminder from while I was off' : 'a reminder'}: ${r.text}`,
       )
     })
+
+    // The bridge's own log, for the L panel.
+    watchLog((lines) => store.getState().addLog(lines))
+
+    // Ask first: an action that changes something waits here for a yes.
+    watchConfirm(
+      (req) =>
+        new Promise<boolean>((resolve) => {
+          let settled = false
+          const answer = (ok: boolean) => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            store.getState().setConfirm(null)
+            sfx.play(ok ? 'done' : 'error')
+            resolve(ok)
+          }
+          // A minute with no answer is a no.
+          const timer = setTimeout(() => answer(false), 60_000)
+          sfx.play('wake')
+          store.getState().setConfirm({ ...req, answer })
+        }),
+    )
 
     // The first start of the day: the bridge sends the briefing to ask for.
     // Asked once the boot has finished, or straight away if it already has.
@@ -742,6 +790,29 @@ export default function App() {
         return
       }
 
+      // Ask first: Y (or S, for sí) allows, N or Escape declines.
+      const pending = store.getState().confirm
+      if (pending && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const k = e.key.toLowerCase()
+        if (k === 'y' || k === 's') {
+          e.preventDefault()
+          pending.answer(true)
+          return
+        }
+        if (k === 'n' || e.key === 'Escape') {
+          e.preventDefault()
+          pending.answer(false)
+          return
+        }
+      }
+
+      // L shows and hides the live log.
+      if (e.key === 'l' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        store.getState().setShowLog(!store.getState().showLog)
+        return
+      }
+
       // M switches the microphone off and on. Off, he hears nothing — not even
       // his name — until M is pressed again; typing (Enter) still works.
       if (e.key === 'm' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -812,8 +883,11 @@ export default function App() {
   // The Gotham theme turns from noir to night while he speaks. A class on
   // <body> rather than a prop, so the backdrop and every bit of chrome in
   // index.css can follow it from plain CSS.
+  const lastPhase = useRef(phase)
   useEffect(() => {
     document.body.classList.toggle('gotham-speaking', phase === 'speaking')
+    if (lastPhase.current === 'speaking' && phase !== 'speaking') echoTail.current = Date.now() + 800
+    lastPhase.current = phase
   }, [phase])
 
   return (
@@ -839,6 +913,8 @@ export default function App() {
       <Boot />
       <Diagnostics />
       <Composer onSend={sendTyped} />
+      <LogPanel />
+      <Confirm />
       <MicState />
       <Ignition onStart={() => void powerOn()} />
     </>

@@ -63,6 +63,20 @@ rem set JARVIS_INSTANT=0
 rem If part of Jarvis crashes it restarts by itself. Turn that off with:
 rem set JARVIS_RESTART=0
 
+rem Before Jarvis does something that changes things (clicking or typing in
+rem a page, sending, posting) he asks you on screen and waits for your yes.
+rem Turn that off (he then just refuses those actions) with:
+rem set JARVIS_ASK_FIRST=0
+
+rem Small talk goes to Claude Haiku, the fastest model; real work stays on
+rem the model above. Use one model for everything with:
+rem set JARVIS_QUICK_MODEL=0
+
+rem If Jarvis hears himself on laptop speakers and answers his own voice,
+rem turn this on. He then ignores the mic while he talks (Space or Esc still
+rem stop him):
+rem set JARVIS_ECHO_GUARD=1
+
 rem How many steps Jarvis may take on one question (default 60):
 rem set JARVIS_MAX_TURNS=60
 

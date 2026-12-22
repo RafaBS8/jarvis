@@ -16,6 +16,9 @@ export type Phase =
  * JARVIS authors the markup and picks the treatment — this is a delivery
  * envelope, not a template. The `html` is sanitised before it reaches the DOM.
  */
+export type LogEntry = { at: number; level: 'log' | 'warn' | 'error'; text: string }
+export type ConfirmState = { tool: string; detail: string; answer: (ok: boolean) => void }
+
 export type Panel = {
   id: string
   title: string
@@ -229,6 +232,11 @@ type State = {
   muted: boolean
   /** The type-instead-of-talk box is open (Enter). */
   typing: boolean
+  /** The live log (L): the bridge's recent lines, and whether it is showing. */
+  log: LogEntry[]
+  showLog: boolean
+  /** An action waiting for the user's yes (ask first). */
+  confirm: ConfirmState | null
   /** Set while JARVIS is taking a look, to whatever he said he was looking for.
    *  null when he is not. The camera light is on either way — this says why. */
   looking: string | null
@@ -249,6 +257,9 @@ type State = {
   setGestures: (on: boolean) => void
   setMuted: (on: boolean) => void
   setTyping: (on: boolean) => void
+  addLog: (lines: LogEntry[]) => void
+  setShowLog: (on: boolean) => void
+  setConfirm: (c: ConfirmState | null) => void
   setLooking: (why: string | null) => void
   setBootNote: (n: string) => void
   pushPanel: (p: Panel) => void
@@ -288,6 +299,9 @@ export const useStore = create<State>((set) => ({
   gestures: false,
   muted: false,
   typing: false,
+  log: [],
+  showLog: false,
+  confirm: null,
   looking: null,
   panels: [],
   blades: [],
@@ -300,6 +314,9 @@ export const useStore = create<State>((set) => ({
   setGestures: (gestures) => set({ gestures }),
   setMuted: (muted) => set({ muted }),
   setTyping: (typing) => set({ typing }),
+  addLog: (lines) => set((s) => ({ log: [...s.log, ...lines].slice(-200) })),
+  setShowLog: (showLog) => set({ showLog }),
+  setConfirm: (confirm) => set({ confirm }),
   setLooking: (looking) => set({ looking }),
   setBootNote: (bootNote) => set({ bootNote }),
   // Three is as many as fits around the reactor without crowding it. Sticky

@@ -213,6 +213,8 @@ chose.
 | Just speak | Interrupt him mid-sentence (barge-in) |
 | **Enter** | Type a question instead of saying it (Esc closes the box) |
 | **M** | Microphone off / on |
+| **L** | Live log: what he is doing, timings, errors |
+| **Y / N** | Allow or decline an action he asked about (or say "yes" / "no") |
 | **V** | Cycle the browser voice |
 | **Escape** | Stand down |
 | **D** | Live diagnostics panel |
@@ -242,6 +244,21 @@ chose.
   that hangs with no output for 150 seconds (`JARVIS_STALL_SECONDS`) is
   stopped. `JARVIS_RESTART=0` turns restarts off.
 - **Longer tasks.** One question may take up to 60 steps (`JARVIS_MAX_TURNS`).
+- **To-do list.** "Add milk to my list", "what's on my list", "I've paid the
+  bill". Plain Markdown in `~/.jarvis/todo.md`; open items are in the briefing.
+- **Ask first.** Without `JARVIS_ALLOW_WRITES`, actions that change something
+  (clicking or typing in a page, sending, posting through an MCP server) are no
+  longer simply refused: a card shows what he wants to do and waits for "yes",
+  Y or Allow. "No", N, Escape or a minute of silence declines. Bash and file
+  writes still need `JARVIS_ALLOW_WRITES`. `JARVIS_ASK_FIRST=0` goes back to
+  plain read-only.
+- **Small talk on Haiku.** Short questions that need no work go to Claude Haiku;
+  everything else stays on `JARVIS_MODEL`. `JARVIS_QUICK_MODEL=0` keeps one model.
+- **Live log (L).** The bridge's own log on screen.
+- **Echo guard.** `JARVIS_ECHO_GUARD=1` ignores the microphone while he speaks,
+  for laptop speakers. Talking over him then no longer stops him; Space does.
+- **Updates install themselves.** `npm start` runs `npm install` when an update
+  changed the packages.
 
 ## The boot sequence
 

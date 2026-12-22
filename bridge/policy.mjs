@@ -158,8 +158,8 @@ export function decideTool(name, allowWrites = false) {
     // you every time the page reloads.
     if (server === 'jarvis_memory') return true
 
-    // Reminders, in the same folder, for the same reason.
-    if (server === 'jarvis_time') return true
+    // Reminders and the to-do list, in the same folder, for the same reason.
+    if (server === 'jarvis_time' || server === 'jarvis_todo') return true
 
     // The volume, the music keys, locking the screen and opening an installed
     // app. Nothing here can lose data or reach anyone, and "turn it down" held

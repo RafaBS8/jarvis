@@ -279,6 +279,29 @@ if (port) {
   console.log(`  serving the face on port ${port}; the bridge will accept it.\n`)
 }
 
+/**
+ * Install what an update added. start.bat only runs `npm install` when there
+ * is no node_modules at all, so an update that adds a package (the neural
+ * voice, a newer Claude Agent SDK) used to stop Jarvis from starting until
+ * someone ran it by hand. npm keeps a copy of the lockfile it last installed
+ * in node_modules/.package-lock.json; when ours is newer, install first.
+ */
+function installIfStale() {
+  if (process.env.JARVIS_SKIP_INSTALL === '1') return
+  const ours = existsSync('package-lock.json') ? statSync('package-lock.json').mtimeMs : 0
+  const installed = existsSync('node_modules/.package-lock.json')
+    ? statSync('node_modules/.package-lock.json').mtimeMs
+    : 0
+  if (!ours || ours <= installed) return
+  console.log('  an update added or changed packages: installing them (only this once)...')
+  const out = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  })
+  if (out.status !== 0) console.warn('  npm install did not finish cleanly; starting anyway. Run "npm install" if Jarvis fails.')
+}
+
+installIfStale()
 vendorWasm()
 
 console.log('\nJ.A.R.V.I.S. starting — the brain and the face.\n')
@@ -291,6 +314,7 @@ run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 const faceEnv = {
   ...(process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}),
   ...(process.env.JARVIS_VOICE_SPEED ? { VITE_JARVIS_VOICE_SPEED: process.env.JARVIS_VOICE_SPEED } : {}),
+  ...(process.env.JARVIS_ECHO_GUARD ? { VITE_JARVIS_ECHO_GUARD: process.env.JARVIS_ECHO_GUARD } : {}),
 }
 const VITE = 'node_modules/vite/bin/vite.js'
 const openArgs = openBrowser ? ['--open'] : []
