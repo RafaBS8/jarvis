@@ -35,6 +35,9 @@ type Frame = {
   seconds?: number
   when?: string
   late?: boolean
+  lines?: LogLine[]
+  tool?: string
+  detail?: string
   servers?: Array<string | { name?: string }>
 }
 
@@ -116,6 +119,20 @@ export type Reminder = { id: string; text: string; late: boolean }
 let onReminder: ((r: Reminder) => void) | null = null
 export function watchReminders(fn: (r: Reminder) => void) {
   onReminder = fn
+}
+
+/** Lines from the bridge's own log, for the live log panel (L). */
+export type LogLine = { at: number; level: 'log' | 'warn' | 'error'; text: string }
+let onLog: ((lines: LogLine[]) => void) | null = null
+export function watchLog(fn: (lines: LogLine[]) => void) {
+  onLog = fn
+}
+
+/** Ask first: the bridge wants the user's yes before an action runs. */
+export type ConfirmRequest = { tool: string; detail: string }
+let onConfirm: ((req: ConfirmRequest) => Promise<boolean>) | null = null
+export function watchConfirm(fn: (req: ConfirmRequest) => Promise<boolean>) {
+  onConfirm = fn
 }
 
 /** The once-a-day briefing: the instruction to ask, sent by the bridge on the
@@ -222,6 +239,19 @@ function dispatch(ws: WebSocket) {
           .then(reply)
           .catch((err) => reply({ error: String(err?.message ?? err) }))
       }
+    } else if (msg.type === 'log' && Array.isArray(msg.lines)) {
+      onLog?.(msg.lines)
+    } else if (msg.type === 'confirm' && msg.id) {
+      const id = msg.id
+      // Always answered, so the bridge is never left holding the turn open.
+      const reply = (ok: boolean) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'reply', id, ok }))
+      }
+      if (!onConfirm) reply(false)
+      else
+        onConfirm({ tool: msg.tool ?? '', detail: msg.detail ?? '' })
+          .then(reply)
+          .catch(() => reply(false))
     } else if (msg.type === 'reminder' && msg.text) {
       onReminder?.({ id: msg.id ?? '', text: msg.text, late: msg.late === true })
     } else if (msg.type === 'briefing' && msg.text) {

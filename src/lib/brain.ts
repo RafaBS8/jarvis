@@ -5,7 +5,7 @@ import type { AskHandlers, Msg } from './anthropic'
 import type { Blade, Panel } from '../store'
 
 export type { AskHandlers, Msg }
-export type { ConnectionState, Reminder } from './bridge'
+export type { ConnectionState, Reminder, LogLine, ConfirmRequest } from './bridge'
 
 /**
  * Picks the brain. Both backends answer a question and stream text and tool
@@ -138,4 +138,14 @@ export function watchReminders(fn: (r: bridge.Reminder) => void): void {
 /** The once-a-day briefing, if the bridge says one is due. */
 export function watchBriefing(fn: (prompt: string) => void): void {
   if (usingBridge) bridge.watchBriefing(fn)
+}
+
+/** The bridge's live log, for the L panel. */
+export function watchLog(fn: (lines: bridge.LogLine[]) => void): void {
+  if (usingBridge) bridge.watchLog(fn)
+}
+
+/** Ask first: approve or decline an action before it runs. */
+export function watchConfirm(fn: (req: bridge.ConfirmRequest) => Promise<boolean>): void {
+  if (usingBridge) bridge.watchConfirm(fn)
 }

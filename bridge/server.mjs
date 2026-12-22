@@ -39,6 +39,7 @@ import {
   startReminderClock,
 } from './reminders.mjs'
 import { BRIEFING_DEFAULT, briefingDue, briefingPrompt, markBriefed } from './briefing.mjs'
+import { TODO_PROMPT, todoServer, todoStore } from './todo.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -46,6 +47,34 @@ import {
   fetchTargetProblem,
   fileRoots,
 } from './policy.mjs'
+
+/**
+ * The live log. Everything the bridge prints is also kept in a short buffer
+ * and sent to the page, where L shows it: what he is doing, which tools ran,
+ * how long each answer took, anything that failed. No need to dig out the
+ * black window to see why he went quiet.
+ */
+const LOG_KEEP = 200
+const logLines = []
+let logSink = null
+for (const level of ['log', 'warn', 'error']) {
+  const original = console[level].bind(console)
+  console[level] = (...args) => {
+    original(...args)
+    const text = args
+      .map((a) => (typeof a === 'string' ? a : a instanceof Error ? a.message : (() => { try { return JSON.stringify(a) } catch { return String(a) } })()))
+      .join(' ')
+      .slice(0, 600)
+    const line = { at: Date.now(), level, text }
+    logLines.push(line)
+    if (logLines.length > LOG_KEEP) logLines.shift()
+    try {
+      logSink?.(line)
+    } catch {
+      /* the log must never take anything down */
+    }
+  }
+}
 
 const PORT = Number(process.env.JARVIS_BRIDGE_PORT ?? 8787)
 
@@ -323,6 +352,32 @@ const JARVIS_DIR = resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), 
 /** Reminders and timers. See reminders.mjs. Off with JARVIS_DISABLE=reminders. */
 const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS_DIR })
 
+/** The to-do list. See todo.mjs. Off with JARVIS_DISABLE=todo. */
+const TODO = DISABLED.has('todo') ? null : todoStore({ dir: JARVIS_DIR })
+
+/**
+ * Ask first. Without write access (JARVIS_ALLOW_WRITES), anything that changes
+ * something — clicking or typing in the browser, sending, posting through an
+ * MCP server — used to be refused outright. Now Jarvis asks: the page shows
+ * what he wants to do and waits for "yes" (said, Y, or the button) before it
+ * happens; "no", N, or a minute of silence, and it does not. Bash, and file
+ * writes stay behind JARVIS_ALLOW_WRITES. JARVIS_ASK_FIRST=0 restores plain
+ * read-only.
+ */
+const ASK_FIRST = !ALLOW_WRITES && process.env.JARVIS_ASK_FIRST?.trim() !== '0'
+
+/**
+ * Small talk on the quick model. Questions that quick mode already answers at
+ * low effort ("how are you", "tell me a joke") also go to Haiku, Anthropic's
+ * fastest model, and everything else stays on MODEL. JARVIS_QUICK_MODEL names
+ * another model, or 0 to keep one model for everything.
+ */
+const QUICK_MODEL = (() => {
+  const v = process.env.JARVIS_QUICK_MODEL?.trim()
+  if (v === '0' || v === 'off') return null
+  return v || 'haiku'
+})()
+
 /** Volume, music, lock, open apps. Windows only. Off with JARVIS_DISABLE=pc. */
 const PC = IS_WINDOWS && !DISABLED.has('pc')
 
@@ -407,6 +462,19 @@ const enforcePolicy = async (input) => {
       permissionDecisionReason: reason,
     },
   }
+}
+
+/** What a tool call will do, in a line, for the ask-first card. */
+function describeCall(input) {
+  if (!input || typeof input !== 'object') return ''
+  const parts = []
+  for (const [k, v] of Object.entries(input)) {
+    if (v == null || v === '') continue
+    const text = typeof v === 'string' ? v : JSON.stringify(v)
+    parts.push(`${k}: ${text.length > 160 ? `${text.slice(0, 159)}…` : text}`)
+    if (parts.length >= 6) break
+  }
+  return parts.join('\n')
 }
 
 /**
@@ -585,12 +653,23 @@ const SYSTEM_PROMPT = [
   LANG === 'es' ? PROMPT_SPANISH : '',
   CLOCK_PROMPT,
   REMINDERS ? REMINDER_PROMPT : '',
+  TODO ? TODO_PROMPT : '',
   PC ? PC_PROMPT : '',
   PROMPT_BLADES,
   DISABLED.has('interface') ? '' : PROMPT_INTERFACE,
   DISABLED.has('browser') ? '' : PROMPT_BROWSER,
   DISABLED.has('camera') ? '' : PROMPT_EYES,
   PROMPT_TOOLS,
+  ASK_FIRST
+    ? `
+
+Asking first:
+- Anything that changes something — clicking or typing in a page, sending,
+  posting, booking, deleting — is shown to the user to approve before it runs.
+  Just before such a call, say in one short sentence what you are about to do,
+  as a question ("Shall I send it, sir?"), then make the call: it waits for
+  their yes. If they decline, do not try again unless asked.`
+    : '',
 ].join('')
 
 /**
@@ -1301,9 +1380,18 @@ console.log(
   `[jarvis] instant commands ${INSTANT ? 'on' : 'off'} · PC control ${PC ? 'on' : IS_WINDOWS ? 'off' : 'off (Windows only)'} · daily briefing ${BRIEFING ? 'on' : 'off'}`,
 )
 
+logSink = (line) => {
+  const frame = JSON.stringify({ type: 'log', lines: [line] })
+  for (const s of SOCKETS) if (s.readyState === s.OPEN) s.send(frame)
+}
+console.log(
+  `[jarvis] ask-first ${ASK_FIRST ? 'on (actions wait for your yes)' : 'off'} · small talk on ${QUICK_MODEL ?? MODEL} · to-do list ${TODO ? 'on' : 'off'}`,
+)
+
 wss.on('connection', (socket) => {
   console.log('[jarvis] client connected')
   SOCKETS.add(socket)
+  socket.send(JSON.stringify({ type: 'log', lines: logLines.slice(-80) }))
   // Anything that came due while no page was open goes out now.
   if (REMINDER_CLOCK) setTimeout(() => void REMINDER_CLOCK.tick(), 1500)
 
@@ -1315,7 +1403,8 @@ wss.on('connection', (socket) => {
     const reminders = REMINDERS
       ? REMINDERS.today().map((r) => `${describeWhen(r.at).split(' ')[0]} ${r.text}`)
       : []
-    socket.send(JSON.stringify({ type: 'briefing', text: briefingPrompt({ city, reminders, lang: LANG }) }))
+    const todos = TODO ? TODO.open().slice(0, 5) : []
+    socket.send(JSON.stringify({ type: 'briefing', text: briefingPrompt({ city, reminders, todos, lang: LANG }) }))
   }
 
   // Answer the HUD straight away rather than making it wait for the agent's
@@ -1369,8 +1458,9 @@ wss.on('connection', (socket) => {
   let turnStartedAt = 0
   let firstWordAt = 0
   let turnTools = 0
-  /** The effort level the session is set to right now. */
+  /** The effort level and model the session is set to right now. */
   let currentEffort = EFFORT
+  let currentModel = MODEL
   /** When the agent last produced anything at all, for the stall watchdog. */
   let lastActivity = 0
   const sendTurn = (msg) => send({ ...msg, ask: answering })
@@ -1425,6 +1515,56 @@ wss.on('connection', (socket) => {
    */
   const seenTools = new Set()
   const heldTools = new Map()
+
+  /**
+   * Ask first (see ASK_FIRST). The policy hook, plus one step: a call refused
+   * only because write access is off is put to the user on screen, and goes
+   * ahead if they say yes. Anything the policy refuses even with writes on
+   * (a path outside the allowed folders, a LAN address) is refused as before,
+   * without asking. Bash and file writes are never offered here: they are not
+   * in the tool list unless JARVIS_ALLOW_WRITES is set.
+   */
+  const approved = new Map()
+  const approvedRecently = (name) => {
+    const t = approved.get(name)
+    return t != null && Date.now() - t < 60_000
+  }
+  const askFirst = async (input, toolUseId, opts) => {
+    const verdict = await enforcePolicy(input, toolUseId, opts)
+    if (!ASK_FIRST || !verdict.hookSpecificOutput) return verdict
+    const name = input.tool_name
+    if (decideTool(name)) return verdict // refused for another reason
+    const withWrites = checkToolUse(name, input.tool_input, {
+      allowWrites: true,
+      cwd: WORKSPACE,
+      roots: TOOL_ROOTS,
+    })
+    if (!withWrites.allow) return verdict
+    let answer
+    try {
+      answer = await ask('confirm', { tool: name, detail: describeCall(input.tool_input) }, 65_000)
+    } catch {
+      answer = { ok: false }
+    }
+    if (answer?.ok === true) {
+      console.log(`[jarvis] tool ${name} -> allowed by the user`)
+      approved.set(name, Date.now())
+      lastActivity = Date.now()
+      return {
+        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' },
+      }
+    }
+    console.log(`[jarvis] tool ${name} -> declined by the user`)
+    lastActivity = Date.now()
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason:
+          'The user said no (or did not answer) when asked to allow this action. Do not try it again unless they ask; say in a few words that it was not done.',
+      },
+    }
+  }
 
   /**
    * Resolves when the turn in flight has actually finished.
@@ -1487,7 +1627,13 @@ wss.on('connection', (socket) => {
     // "working on it" for it would be louder than the thing itself.
     if (name.startsWith('mcp__jarvis_memory__')) return
     // Setting a reminder or turning the volume up is equally instant.
-    if (name.startsWith('mcp__jarvis_time__') || name.startsWith('mcp__jarvis_pc__')) return
+    if (
+      name.startsWith('mcp__jarvis_time__') ||
+      name.startsWith('mcp__jarvis_pc__') ||
+      name.startsWith('mcp__jarvis_todo__')
+    ) {
+      return
+    }
     if (decideTool(name)) return sendTurn({ type: 'tool', name })
     if (id) heldTools.set(id, name)
   }
@@ -1525,7 +1671,7 @@ wss.on('connection', (socket) => {
         // the write gate is read once, at the same point as everything else.
         ...(DISABLED.has('browser')
           ? {}
-          : { jarvis_chrome: chromeServer({ allowWrites: ALLOW_WRITES }) }),
+          : { jarvis_chrome: chromeServer({ allowWrites: ALLOW_WRITES || ASK_FIRST }) }),
         // The camera, which unlike everything else here has to ask and wait.
         ...(DISABLED.has('camera') ? {} : { jarvis_eyes: visionServer(ask) }),
         // Notes kept between conversations, in ~/.jarvis/notes.md.
@@ -1536,6 +1682,8 @@ wss.on('connection', (socket) => {
           : {}),
         // Volume, music, lock, open apps. Windows only.
         ...(PC ? { jarvis_pc: pcServer() } : {}),
+        // The to-do list, in ~/.jarvis/todo.md.
+        ...(TODO ? { jarvis_todo: todoServer(TODO) } : {}),
       },
       // A plain system prompt, not the claude_code preset. The preset is
       // tuned for a coding agent — verbose, file-oriented, and a large chunk
@@ -1553,7 +1701,7 @@ wss.on('connection', (socket) => {
       // Only the built-ins JARVIS uses. Everything else is not merely denied
       // but absent from the model's context. See builtinTools in policy.mjs.
       tools: builtinTools(ALLOW_WRITES),
-      hooks: { PreToolUse: [{ hooks: [enforcePolicy] }] },
+      hooks: { PreToolUse: [{ hooks: [askFirst] }] },
       // No filesystem settings at all. Left to its default the SDK loads
       // ~/.claude/settings.json and settings.local.json exactly as the CLI
       // does — which on a working machine means a bypassPermissions default
@@ -1608,7 +1756,7 @@ wss.on('connection', (socket) => {
       // without asking. The PreToolUse hook above is what sees those; this
       // stays so that anything the CLI does ask about is still decided here.
       canUseTool: async (toolName) => {
-        const ok = decideTool(toolName)
+        const ok = decideTool(toolName) || approvedRecently(toolName)
         console.log(`[jarvis] tool ${toolName} -> ${ok ? 'allow' : 'deny'}`)
         return ok
           ? { behavior: 'allow' }
@@ -1734,7 +1882,7 @@ wss.on('connection', (socket) => {
               const secs = (t) => ((t - turnStartedAt) / 1000).toFixed(1) + 's'
               console.log(
                 `[jarvis] timing: first word ${firstWordAt ? secs(firstWordAt) : '-'}` +
-                  ` · done ${secs(Date.now())} · tools ${turnTools} · effort ${currentEffort}`,
+                  ` · done ${secs(Date.now())} · tools ${turnTools} · ${currentModel} · effort ${currentEffort}`,
               )
               turnStartedAt = 0
             }
@@ -1818,6 +1966,19 @@ wss.on('connection', (socket) => {
           }
         }
         const effort = effortFor(text)
+        // Small talk on the quick model, everything else on MODEL.
+        const model = QUICK_MODEL && effort === 'low' && EFFORT !== 'low' ? QUICK_MODEL : MODEL
+        if (model !== currentModel) {
+          try {
+            await Promise.race([
+              session.setModel(model),
+              new Promise((resolve) => setTimeout(resolve, 400)),
+            ])
+            currentModel = model
+          } catch (err) {
+            console.error('[jarvis] could not change model:', err?.message ?? err)
+          }
+        }
         if (effort !== currentEffort) {
           try {
             // Bounded: a slow control request must never hold up the answer.

@@ -336,3 +336,12 @@ Using tools:
 - For anything outward-facing or destructive (sending mail, posting, paying,
   deleting) say exactly what you're about to do and wait for confirmation.
 - If you don't know, say you don't know.`
+
+/**
+ * Echo guard. With it on, the microphone is ignored while he speaks and for a
+ * moment after, so on laptop speakers he can never hear himself and answer
+ * his own voice. The cost is barge-in: talking over him no longer stops him
+ * (Space and Escape still do). Off by default; JARVIS_ECHO_GUARD=1 in
+ * start.bat (handed to the page as VITE_JARVIS_ECHO_GUARD).
+ */
+export const ECHO_GUARD: boolean = str(import.meta.env.VITE_JARVIS_ECHO_GUARD) === '1'
