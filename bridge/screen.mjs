@@ -90,7 +90,15 @@ export function screenServer() {
         async ({ what }) => {
           const data = await screenshot(what ?? 'screen')
           if (!data) {
-            return { content: [{ type: 'text', text: 'The screen could not be captured.' }], isError: true }
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: 'The screen could not be captured. On some PCs the security software blocks it; if so it cannot be used there.',
+                },
+              ],
+              isError: true,
+            }
           }
           return { content: [{ type: 'image', data, mimeType: 'image/jpeg' }] }
         },

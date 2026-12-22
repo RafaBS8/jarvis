@@ -36,9 +36,10 @@ public static class JarvisPilot {
 [JarvisPilot]::SetProcessDPIAware() | Out-Null
 $A = [System.Windows.Automation.AutomationElement]
 function Get-Front {
-  $h = [IntPtr]::Zero
-  if ($env:JARVIS_PILOT_HWND) { $h = [IntPtr][long]$env:JARVIS_PILOT_HWND }
-  if ($h -eq [IntPtr]::Zero) { $h = [JarvisPilot]::GetForegroundWindow() }
+  # The window in front first; the one pilot_focus brought forward only when
+  # Windows reports none, so a window the user switched to is never bypassed.
+  $h = [JarvisPilot]::GetForegroundWindow()
+  if ($h -eq [IntPtr]::Zero -and $env:JARVIS_PILOT_HWND) { $h = [IntPtr][long]$env:JARVIS_PILOT_HWND }
   if ($h -eq [IntPtr]::Zero) { Write-Output 'NOWINDOW'; exit 6 }
   $A::FromHandle($h)
 }
