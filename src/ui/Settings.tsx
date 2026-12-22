@@ -36,6 +36,12 @@ const FIELDS: Field[] = [
   { key: 'echoGuard', def: '0', label: t('Echo guard (laptop speakers)', 'Anti-eco (altavoces del portátil)'), options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]] },
   { key: 'autoUpdate', def: '1', label: t('Update when starting', 'Actualizar al arrancar'), options: [['1', t('On', 'Sí')], ['0', t('Off', 'No')]] },
   {
+    key: 'screen',
+    def: '0',
+    label: t('Screen reading (some antivirus blocks it)', 'Leer la pantalla (algún antivirus lo bloquea)'),
+    options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]],
+  },
+  {
     key: 'google',
     def: '0',
     label: t('Gmail, Calendar, Drive (link them in claude.ai first)', 'Gmail, Calendar, Drive (antes vincúlelos en claude.ai)'),

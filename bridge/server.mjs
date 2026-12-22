@@ -356,8 +356,12 @@ const JARVIS_DIR = resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), 
 /** Reminders and timers. See reminders.mjs. Off with JARVIS_DISABLE=reminders. */
 const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS_DIR })
 
-/** "What's on my screen?" Windows only. Off with JARVIS_DISABLE=screen. */
-const SCREEN = IS_WINDOWS && !DISABLED.has('screen')
+/**
+ * "What's on my screen?" Windows only, and off unless JARVIS_SCREEN=1: on
+ * Rafa's PC the antivirus flags the capture script as malicious, and on a work
+ * PC that is worth asking IT about before it runs again.
+ */
+const SCREEN = IS_WINDOWS && process.env.JARVIS_SCREEN === '1' && !DISABLED.has('screen')
 
 /** Pilot mode: working Windows apps by name. Off with JARVIS_DISABLE=pilot. */
 const PILOT = IS_WINDOWS && !DISABLED.has('pilot')
