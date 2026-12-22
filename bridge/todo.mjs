@@ -8,7 +8,8 @@
 
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic.mjs'
 import { join } from 'node:path'
 
 export const MAX_ITEMS = 100
@@ -38,15 +39,12 @@ export function todoStore({ dir }) {
     }
   }
   const write = (items) => {
-    const tmp = `${path}.tmp`
-    writeFileSync(
-      tmp,
+    writeAtomic(
+      path,
       '# Jarvis to-do list. One item per line; [x] means done. Edit freely.\n\n' +
         items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n') +
         (items.length ? '\n' : ''),
-      'utf8',
     )
-    renameSync(tmp, path)
   }
 
   return {

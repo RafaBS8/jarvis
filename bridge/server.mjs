@@ -40,6 +40,8 @@ import {
 } from './reminders.mjs'
 import { BRIEFING_DEFAULT, briefingDue, briefingPrompt, markBriefed } from './briefing.mjs'
 import { TODO_PROMPT, todoServer, todoStore } from './todo.mjs'
+import { SCREEN_PROMPT, screenServer } from './screen.mjs'
+import { currentSettings, startWithWindows, startsWithWindows, writeSettings } from './settings.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -352,6 +354,9 @@ const JARVIS_DIR = resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), 
 /** Reminders and timers. See reminders.mjs. Off with JARVIS_DISABLE=reminders. */
 const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS_DIR })
 
+/** "What's on my screen?" Windows only. Off with JARVIS_DISABLE=screen. */
+const SCREEN = IS_WINDOWS && !DISABLED.has('screen')
+
 /** The to-do list. See todo.mjs. Off with JARVIS_DISABLE=todo. */
 const TODO = DISABLED.has('todo') ? null : todoStore({ dir: JARVIS_DIR })
 
@@ -655,6 +660,7 @@ const SYSTEM_PROMPT = [
   REMINDERS ? REMINDER_PROMPT : '',
   TODO ? TODO_PROMPT : '',
   PC ? PC_PROMPT : '',
+  SCREEN ? SCREEN_PROMPT : '',
   PROMPT_BLADES,
   DISABLED.has('interface') ? '' : PROMPT_INTERFACE,
   DISABLED.has('browser') ? '' : PROMPT_BROWSER,
@@ -1682,6 +1688,8 @@ wss.on('connection', (socket) => {
           : {}),
         // Volume, music, lock, open apps. Windows only.
         ...(PC ? { jarvis_pc: pcServer() } : {}),
+        // A picture of the screen, when asked. Windows only.
+        ...(SCREEN ? { jarvis_screen: screenServer() } : {}),
         // The to-do list, in ~/.jarvis/todo.md.
         ...(TODO ? { jarvis_todo: todoServer(TODO) } : {}),
       },
@@ -2005,6 +2013,35 @@ wss.on('connection', (socket) => {
           inbox.push(text)
         }
       })
+    }
+
+    // The settings screen (O).
+    if (msg.type === 'settings_get' || msg.type === 'settings_set') {
+      let saved = true
+      if (msg.type === 'settings_set') {
+        try {
+          writeSettings(msg.values ?? {})
+          if (IS_WINDOWS && typeof msg.startup === 'boolean' && msg.startup !== startsWithWindows()) {
+            saved = startWithWindows(msg.startup)
+          }
+          console.log('[jarvis] settings saved; they apply after a restart')
+        } catch (err) {
+          saved = false
+          console.error('[jarvis] could not save settings:', err?.message ?? err)
+        }
+      }
+      send({
+        type: 'settings',
+        values: currentSettings(),
+        startup: startsWithWindows(),
+        windows: IS_WINDOWS,
+        canRestart: process.env.JARVIS_LAUNCHER === '1',
+        saved,
+      })
+    }
+    if (msg.type === 'restart' && process.env.JARVIS_LAUNCHER === '1') {
+      console.log('[jarvis] restarting with the new settings')
+      setTimeout(() => process.exit(75), 300)
     }
 
     if (msg.type === 'reply' && typeof msg.id === 'string') {

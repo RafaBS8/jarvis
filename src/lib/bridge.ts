@@ -36,6 +36,11 @@ type Frame = {
   when?: string
   late?: boolean
   lines?: LogLine[]
+  values?: Record<string, string>
+  startup?: boolean
+  windows?: boolean
+  canRestart?: boolean
+  saved?: boolean
   tool?: string
   detail?: string
   servers?: Array<string | { name?: string }>
@@ -135,15 +140,44 @@ export function watchConfirm(fn: (req: ConfirmRequest) => Promise<boolean>) {
   onConfirm = fn
 }
 
+/** The settings screen's view of ~/.jarvis/settings.json. */
+export type SettingsFrame = {
+  values: Record<string, string>
+  startup: boolean
+  windows: boolean
+  canRestart: boolean
+  saved: boolean
+}
+let onSettings: ((f: SettingsFrame) => void) | null = null
+export function watchSettings(fn: (f: SettingsFrame) => void) {
+  onSettings = fn
+}
+
+/** Send a frame that is not a question (settings, restart), dialling the
+ *  bridge first if the page has not yet. */
+export async function sendFrame(frame: Record<string, unknown>): Promise<boolean> {
+  try {
+    const ws = await connect()
+    ws.send(JSON.stringify(frame))
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** The once-a-day briefing: the instruction to ask, sent by the bridge on the
  *  first connection of the day. */
 let onBriefing: ((prompt: string) => void) | null = null
 export function watchBriefing(fn: (prompt: string) => void) {
   onBriefing = fn
 }
-let onConnection: ((state: ConnectionState) => void) | null = null
+/** Several listeners: the HUD's and the settings screen's. */
+const connectionListeners = new Set<(state: ConnectionState) => void>()
+const onConnection = (state: ConnectionState) => {
+  for (const fn of connectionListeners) fn(state)
+}
 export function watchConnection(fn: (state: ConnectionState) => void) {
-  onConnection = fn
+  connectionListeners.add(fn)
 }
 
 export function isConnected(): boolean {
@@ -239,6 +273,14 @@ function dispatch(ws: WebSocket) {
           .then(reply)
           .catch((err) => reply({ error: String(err?.message ?? err) }))
       }
+    } else if (msg.type === 'settings' && msg.values) {
+      onSettings?.({
+        values: msg.values,
+        startup: msg.startup === true,
+        windows: msg.windows === true,
+        canRestart: msg.canRestart === true,
+        saved: msg.saved !== false,
+      })
     } else if (msg.type === 'log' && Array.isArray(msg.lines)) {
       onLog?.(msg.lines)
     } else if (msg.type === 'confirm' && msg.id) {
@@ -299,7 +341,7 @@ function connect(): Promise<WebSocket> {
       attempt = 0
       dispatch(ws)
       settle(null)
-      onConnection?.(everConnected ? 'reconnected' : 'open')
+      onConnection(everConnected ? 'reconnected' : 'open')
       everConnected = true
     }
     ws.onerror = () => {
@@ -331,7 +373,7 @@ function connect(): Promise<WebSocket> {
       settle(new Error('The bridge closed the connection.'))
       if (socket === ws) {
         socket = null
-        onConnection?.('lost')
+        onConnection('lost')
         scheduleReconnect()
       }
     }

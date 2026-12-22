@@ -13,7 +13,8 @@
 
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic.mjs'
 import { join } from 'node:path'
 
 export const MAX_REMINDERS = 100
@@ -78,11 +79,7 @@ export function reminderStore({ dir, now = () => Date.now() }) {
       return []
     }
   }
-  const write = (list) => {
-    const tmp = `${path}.tmp`
-    writeFileSync(tmp, `${JSON.stringify(list, null, 1)}\n`, 'utf8')
-    renameSync(tmp, path)
-  }
+  const write = (list) => writeAtomic(path, `${JSON.stringify(list, null, 1)}\n`)
 
   return {
     /** Everything still to come (or due and not yet delivered), soonest first. */

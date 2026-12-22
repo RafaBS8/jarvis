@@ -8,6 +8,7 @@ import { Diagnostics } from './ui/Diagnostics'
 import { Composer } from './ui/Composer'
 import { Confirm } from './ui/Confirm'
 import { LogPanel } from './ui/LogPanel'
+import { Settings } from './ui/Settings'
 import { useStore } from './store'
 import { startVoice, type Voice, type VoiceMode } from './lib/voice'
 import { createSpeaker, cycleVoice, currentVoiceName } from './lib/tts'
@@ -708,7 +709,7 @@ export default function App() {
 
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return
 
       // V auditions the next British voice installed on this machine. Which
       // ones exist varies per Mac, so hearing them beats trusting a ranking.
@@ -804,6 +805,13 @@ export default function App() {
           pending.answer(false)
           return
         }
+      }
+
+      // O opens and closes the settings screen.
+      if (e.key === 'o' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        store.getState().setShowSettings(!store.getState().showSettings)
+        return
       }
 
       // L shows and hides the live log.
@@ -914,6 +922,7 @@ export default function App() {
       <Diagnostics />
       <Composer onSend={sendTyped} />
       <LogPanel />
+      <Settings />
       <Confirm />
       <MicState />
       <Ignition onStart={() => void powerOn()} />
