@@ -27,11 +27,14 @@ public static class JarvisWin {
 }
 '@
 [JarvisWin]::SetProcessDPIAware() | Out-Null
-if ($env:JARVIS_SHOT -eq 'window') {
+$fg = [JarvisWin]::GetForegroundWindow()
+# No window in front (Windows can report none): take the whole screen instead.
+if ($env:JARVIS_SHOT -eq 'window' -and $fg -ne [IntPtr]::Zero) {
   $r = New-Object JarvisWin+RECT
-  [JarvisWin]::GetWindowRect([JarvisWin]::GetForegroundWindow(), [ref]$r) | Out-Null
+  [JarvisWin]::GetWindowRect($fg, [ref]$r) | Out-Null
   $x = $r.Left; $y = $r.Top; $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
-} else {
+}
+if (-not $w -or $w -le 0 -or $h -le 0) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
   $x = $b.X; $y = $b.Y; $w = $b.Width; $h = $b.Height
 }
