@@ -235,6 +235,8 @@ type State = {
   /** The live log (L): the bridge's recent lines, and whether it is showing. */
   log: LogEntry[]
   showLog: boolean
+  /** The settings screen (O). */
+  showSettings: boolean
   /** An action waiting for the user's yes (ask first). */
   confirm: ConfirmState | null
   /** Set while JARVIS is taking a look, to whatever he said he was looking for.
@@ -259,6 +261,7 @@ type State = {
   setTyping: (on: boolean) => void
   addLog: (lines: LogEntry[]) => void
   setShowLog: (on: boolean) => void
+  setShowSettings: (on: boolean) => void
   setConfirm: (c: ConfirmState | null) => void
   setLooking: (why: string | null) => void
   setBootNote: (n: string) => void
@@ -301,6 +304,7 @@ export const useStore = create<State>((set) => ({
   typing: false,
   log: [],
   showLog: false,
+  showSettings: false,
   confirm: null,
   looking: null,
   panels: [],
@@ -316,6 +320,7 @@ export const useStore = create<State>((set) => ({
   setTyping: (typing) => set({ typing }),
   addLog: (lines) => set((s) => ({ log: [...s.log, ...lines].slice(-200) })),
   setShowLog: (showLog) => set({ showLog }),
+  setShowSettings: (showSettings) => set({ showSettings }),
   setConfirm: (confirm) => set({ confirm }),
   setLooking: (looking) => set({ looking }),
   setBootNote: (bootNote) => set({ bootNote }),

@@ -27,6 +27,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join, resolve as resolvePath } from 'node:path'
+import { applySavedSettings, desktopIcon, SETTINGS_DIR } from '../bridge/settings.mjs'
+
+/**
+ * Settings saved from Jarvis's own settings screen (O) win over start.bat.
+ * Kept as an undo so a restart from that screen can read them again.
+ */
+let undoSettings = applySavedSettings(process.env)
 
 /**
  * A copy of everything on screen, in a file.
@@ -193,6 +200,8 @@ const RESTART = process.env.JARVIS_RESTART?.trim() !== '0'
 const RESTART_WINDOW_MS = 2 * 60_000
 const MAX_RESTARTS = 5
 const restarts = new Map()
+/** True while restartAll() is stopping things on purpose. */
+let restartingAll = false
 
 function run(name, command, args, colour, env) {
   const label = paint(name, colour)
@@ -209,7 +218,14 @@ function run(name, command, args, colour, env) {
   child.on('exit', (code, signal) => {
     const at = children.indexOf(child)
     if (at !== -1) children.splice(at, 1)
-    if (stopping) return
+    if (stopping || restartingAll) return
+    // The settings screen asked for a restart: the bridge exits with 75 and
+    // everything starts again with the new settings, the page rebuilt if
+    // they changed it.
+    if (name === 'bridge' && code === RESTART_ALL) {
+      restartAll()
+      return
+    }
     if (signal) console.log(`${name} was stopped by ${signal}.`)
     const now = Date.now()
     const recent = (restarts.get(name) ?? []).filter((t) => now - t < RESTART_WINDOW_MS)
@@ -273,7 +289,9 @@ process.on('SIGTERM', () => shutdown(0))
  * without widening what the bridge trusts by default.
  */
 const port = process.env.PORT
-const bridgeEnv = writes ? { JARVIS_ALLOW_WRITES: '1' } : {}
+// JARVIS_LAUNCHER tells the bridge a restart from the settings screen will
+// be picked up here (exit code 75).
+const bridgeEnv = { JARVIS_LAUNCHER: '1', ...(writes ? { JARVIS_ALLOW_WRITES: '1' } : {}) }
 if (port) {
   bridgeEnv.JARVIS_ALLOWED_ORIGINS = `http://localhost:${port},http://127.0.0.1:${port}`
   console.log(`  serving the face on port ${port}; the bridge will accept it.\n`)
@@ -301,34 +319,115 @@ function installIfStale() {
   if (out.status !== 0) console.warn('  npm install did not finish cleanly; starting anyway. Run "npm install" if Jarvis fails.')
 }
 
+/**
+ * Updates itself. Before starting, fetch whatever has been merged since last
+ * time (`git pull --ff-only`, which never overwrites a local change: if it
+ * cannot apply cleanly it does nothing and Jarvis starts as he is). The new
+ * code is used from this start on, except this launcher, whose own changes
+ * apply next time. JARVIS_AUTO_UPDATE=0 turns it off; --dev skips it.
+ */
+function autoUpdate() {
+  if (process.env.JARVIS_AUTO_UPDATE === '0' || devMode || !existsSync('.git')) return
+  const git = spawnSync('git', ['pull', '--ff-only', '--quiet'], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    shell: process.platform === 'win32',
+  })
+  if (git.error) return // no git on this machine
+  if (git.status === 0) {
+    const head = spawnSync('git', ['log', '-1', '--format=%h %s'], { encoding: 'utf8', shell: process.platform === 'win32' })
+    console.log(`  up to date: ${head.stdout?.trim() || 'latest version'}`)
+  } else {
+    console.log('  could not check for updates (no internet, or local changes); starting the version you have.')
+  }
+}
+
+/**
+ * The desktop icon, made once on Windows. If you delete it, it stays deleted:
+ * a marker in ~/.jarvis records that it was made.
+ */
+function desktopIconOnce() {
+  if (process.platform !== 'win32') return
+  const mark = join(SETTINGS_DIR, 'desktop-icon')
+  if (existsSync(mark)) return
+  if (desktopIcon(true)) {
+    console.log('  added a Jarvis icon to your desktop.')
+    try {
+      mkdirSync(SETTINGS_DIR, { recursive: true })
+      writeFileSync(mark, new Date().toISOString())
+    } catch {
+      /* it will be made again next time; harmless */
+    }
+  }
+}
+
+autoUpdate()
 installIfStale()
 vendorWasm()
+desktopIconOnce()
+
+const VITE = 'node_modules/vite/bin/vite.js'
+/** The exit code the bridge uses to ask for a full restart (settings screen). */
+const RESTART_ALL = 75
+
+/**
+ * The face only sees VITE_ variables, so the settings it needs are handed over
+ * here: the bridge reads JARVIS_LANG, the page VITE_JARVIS_LANG, and so on.
+ */
+function faceEnvNow() {
+  return {
+    ...(process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}),
+    ...(process.env.JARVIS_VOICE_SPEED ? { VITE_JARVIS_VOICE_SPEED: process.env.JARVIS_VOICE_SPEED } : {}),
+    ...(process.env.JARVIS_ECHO_GUARD ? { VITE_JARVIS_ECHO_GUARD: process.env.JARVIS_ECHO_GUARD } : {}),
+  }
+}
+
+function startBridge() {
+  run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
+}
+
+function startFace(open) {
+  const faceEnv = faceEnvNow()
+  const openArgs = open ? ['--open'] : []
+  // npm is a shell script on most systems; call the vite binary directly so we
+  // do not need shell:true (which would break the argument handling above).
+  if (devMode) {
+    run('face', process.execPath, [VITE, ...openArgs], '35', faceEnv)
+  } else {
+    // The built version: one bundled script instead of hundreds of separate
+    // modules, so the page opens a few seconds sooner and uses less memory.
+    // Rebuilt only when something it is made from has changed.
+    buildIfStale(faceEnv)
+    run('face', process.execPath, [VITE, 'preview', '--strictPort', ...openArgs], '35', faceEnv)
+  }
+}
+
+/** Settings changed: read them again, stop the face, start both halves. The
+ *  page notices the bridge coming back and reloads itself. */
+function restartAll() {
+  console.log('\nRestarting Jarvis with the new settings...\n')
+  undoSettings()
+  undoSettings = applySavedSettings(process.env)
+  const face = children.filter(() => true)
+  restarts.clear()
+  restartingAll = true
+  for (const c of face) {
+    try {
+      c.kill('SIGTERM')
+    } catch {
+      /* gone */
+    }
+  }
+  setTimeout(() => {
+    restartingAll = false
+    startBridge()
+    startFace(false)
+  }, 1500)
+}
 
 console.log('\nJ.A.R.V.I.S. starting — the brain and the face.\n')
-run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
-// npm is a shell script on most systems; call the vite binary directly so we do
-// not need shell:true (which would break the argument handling above).
-// The face only sees VITE_ variables, so the one language setting is handed to
-// both halves here: the bridge reads JARVIS_LANG, the page VITE_JARVIS_LANG.
-// Same for JARVIS_VOICE_SPEED.
-const faceEnv = {
-  ...(process.env.JARVIS_LANG ? { VITE_JARVIS_LANG: process.env.JARVIS_LANG } : {}),
-  ...(process.env.JARVIS_VOICE_SPEED ? { VITE_JARVIS_VOICE_SPEED: process.env.JARVIS_VOICE_SPEED } : {}),
-  ...(process.env.JARVIS_ECHO_GUARD ? { VITE_JARVIS_ECHO_GUARD: process.env.JARVIS_ECHO_GUARD } : {}),
-}
-const VITE = 'node_modules/vite/bin/vite.js'
-const openArgs = openBrowser ? ['--open'] : []
-
-if (devMode) {
-  run('face', process.execPath, [VITE, ...openArgs], '35', faceEnv)
-} else {
-  // The built version: one bundled script instead of hundreds of separate
-  // modules, so the page opens a few seconds sooner and uses less memory.
-  // Rebuilt only when something it is made from has changed.
-  buildIfStale(faceEnv)
-  run('face', process.execPath, [VITE, 'preview', '--strictPort', ...openArgs], '35', faceEnv)
-}
-
+startBridge()
+startFace(openBrowser)
 console.log(
   '\nWhen the face says it is ready, open the URL it prints in Chrome,\n' +
     'click START, and say "Hey Jarvis". Ctrl-C stops everything.\n',

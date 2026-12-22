@@ -21,7 +21,8 @@
 
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic.mjs'
 import { join } from 'node:path'
 
 /** More than this and the oldest notes give way. Each one is input tokens on every turn. */
@@ -49,12 +50,6 @@ const fold = (s) =>
     .toLowerCase()
     .trim()
 
-/** Written to a temporary file and renamed, so a crash mid-write never leaves half a file. */
-function writeAtomic(path, text) {
-  const tmp = `${path}.tmp`
-  writeFileSync(tmp, text, 'utf8')
-  renameSync(tmp, path)
-}
 
 export function memoryStore({ dir, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true })

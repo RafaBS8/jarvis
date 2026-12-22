@@ -166,6 +166,10 @@ export function decideTool(name, allowWrites = false) {
     // behind write access would be absurd.
     if (server === 'jarvis_pc') return true
 
+    // A picture of the screen, taken only when the user asks. Looking changes
+    // nothing, like the camera above.
+    if (server === 'jarvis_screen') return true
+
     const tool = mcpToolOf(name)
     if (EFFECTFUL_VERB.test(tool) && !VETO_EXEMPT.has(`${server}__${tool}`)) {
       return allowWrites

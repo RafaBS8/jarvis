@@ -215,6 +215,7 @@ chose.
 | **M** | Microphone off / on |
 | **L** | Live log: what he is doing, timings, errors |
 | **Y / N** | Allow or decline an action he asked about (or say "yes" / "no") |
+| **O** | Settings: language, model, voice speed, city, start with Windows… |
 | **V** | Cycle the browser voice |
 | **Escape** | Stand down |
 | **D** | Live diagnostics panel |
@@ -257,6 +258,16 @@ chose.
 - **Live log (L).** The bridge's own log on screen.
 - **Echo guard.** `JARVIS_ECHO_GUARD=1` ignores the microphone while he speaks,
   for laptop speakers. Talking over him then no longer stops him; Space does.
+- **"What's on my screen?" (Windows).** `look_at_screen` takes a picture of the
+  screen or the window in front, only when asked, and is not saved anywhere.
+  `JARVIS_DISABLE=screen` removes it.
+- **Settings screen (O).** Everything below without editing start.bat, saved in
+  `~/.jarvis/settings.json` (it wins over start.bat), plus Start with Windows.
+  "Save and restart" restarts both halves and reloads the page.
+- **Desktop icon.** The first `npm start` on Windows puts a Jarvis icon on the
+  desktop (`launcher/jarvis.ico`). Delete it and it is not made again.
+- **Updates itself.** Each start runs `git pull --ff-only` first, which never
+  touches local changes. `JARVIS_AUTO_UPDATE=0` turns it off.
 - **Updates install themselves.** `npm start` runs `npm install` when an update
   changed the packages.
 

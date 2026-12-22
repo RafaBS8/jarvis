@@ -77,6 +77,11 @@ rem turn this on. He then ignores the mic while he talks (Space or Esc still
 rem stop him):
 rem set JARVIS_ECHO_GUARD=1
 
+rem Jarvis downloads the latest version each time he starts. Turn off with:
+rem set JARVIS_AUTO_UPDATE=0
+
+rem Most settings can also be changed inside Jarvis: press O.
+
 rem How many steps Jarvis may take on one question (default 60):
 rem set JARVIS_MAX_TURNS=60
 
