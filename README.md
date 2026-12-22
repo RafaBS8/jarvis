@@ -211,12 +211,37 @@ chose.
 | **"Hey Jarvis"** | Wake him |
 | **Space** | Talk without the wake word |
 | Just speak | Interrupt him mid-sentence (barge-in) |
+| **Enter** | Type a question instead of saying it (Esc closes the box) |
+| **M** | Microphone off / on |
 | **V** | Cycle the browser voice |
 | **Escape** | Stand down |
 | **D** | Live diagnostics panel |
 | **T** | One-line audio self-test |
 
 ---
+
+## Everyday extras
+
+- **Reminders and timers.** "Remind me in twenty minutes to take the pizza
+  out", "set a timer for ten minutes", "avísame a las siete". Kept in
+  `~/.jarvis/reminders.json`. When one is due he says it, pins it on screen and
+  (on Windows) pops up a notification. One that came due while he was closed is
+  delivered the next time he starts.
+- **He knows the date and time.** Every question carries the local time, so
+  "what day is it" and "in two hours" are counted from now.
+- **Daily briefing.** The first start of each day: a greeting, the date, the
+  weather (set `JARVIS_CITY`) and today's reminders. `JARVIS_BRIEFING=0` turns
+  it off.
+- **Instant PC commands (Windows).** "Turn it up", "volume to 40", "pause",
+  "next song", "lock the computer", "open Spotify", "what time is it" and their
+  Spanish equivalents are done at once, without asking Claude. Other phrasings
+  still work through the `pc_*` tools, a little slower. `JARVIS_INSTANT=0` turns
+  the instant path off; `JARVIS_DISABLE=pc` removes PC control.
+- **Self-healing.** If the bridge or the page server stops, `npm start` starts it
+  again and the page reconnects by itself and says "Back online". A question
+  that hangs with no output for 150 seconds (`JARVIS_STALL_SECONDS`) is
+  stopped. `JARVIS_RESTART=0` turns restarts off.
+- **Longer tasks.** One question may take up to 60 steps (`JARVIS_MAX_TURNS`).
 
 ## The boot sequence
 

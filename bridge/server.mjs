@@ -29,6 +29,16 @@ import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { openRemote, proxyError, vetTarget, PROXY_UA } from './net.mjs'
 import { renderPage } from './page.mjs'
 import { neuralVoice } from './neural-voice.mjs'
+import { CLOCK_PROMPT, stampQuestion } from './clock.mjs'
+import { IS_WINDOWS, PC_PROMPT, matchInstant, pcServer, runInstant, toast } from './pc.mjs'
+import {
+  REMINDER_PROMPT,
+  describeWhen,
+  reminderServer,
+  reminderStore,
+  startReminderClock,
+} from './reminders.mjs'
+import { BRIEFING_DEFAULT, briefingDue, briefingPrompt, markBriefed } from './briefing.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -307,6 +317,27 @@ const MEMORY = DISABLED.has('memory')
       dir: resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), '.jarvis')),
     })
 
+/** JARVIS's own folder: notes, reminders, the day of the last briefing. */
+const JARVIS_DIR = resolvePath(process.env.JARVIS_MEMORY_DIR ?? join(homedir(), '.jarvis'))
+
+/** Reminders and timers. See reminders.mjs. Off with JARVIS_DISABLE=reminders. */
+const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS_DIR })
+
+/** Volume, music, lock, open apps. Windows only. Off with JARVIS_DISABLE=pc. */
+const PC = IS_WINDOWS && !DISABLED.has('pc')
+
+/** "Turn it up", "pause", "what time is it" answered without the model. */
+const INSTANT = process.env.JARVIS_INSTANT?.trim() !== '0'
+
+/** The spoken briefing on the first start of each day. JARVIS_BRIEFING=0 turns it off. */
+const BRIEFING = (process.env.JARVIS_BRIEFING?.trim() || BRIEFING_DEFAULT) !== '0'
+
+/** How many steps one question may take before it is stopped. */
+const MAX_TURNS = Math.max(4, Math.min(200, Number(process.env.JARVIS_MAX_TURNS) || 60))
+
+/** A turn that has produced nothing at all for this long is stopped. */
+const STALL_MS = Math.max(30, Number(process.env.JARVIS_STALL_SECONDS) || 150) * 1000
+
 /**
  * The language JARVIS listens and speaks in. JARVIS_LANG=es for Spanish;
  * anything else, or nothing, is English. The page reads the same setting
@@ -552,6 +583,9 @@ holds, carried over:
 const SYSTEM_PROMPT = [
   PROMPT_CORE,
   LANG === 'es' ? PROMPT_SPANISH : '',
+  CLOCK_PROMPT,
+  REMINDERS ? REMINDER_PROMPT : '',
+  PC ? PC_PROMPT : '',
   PROMPT_BLADES,
   DISABLED.has('interface') ? '' : PROMPT_INTERFACE,
   DISABLED.has('browser') ? '' : PROMPT_BROWSER,
@@ -1232,8 +1266,57 @@ const RESULT_FAILURES = {
   default: 'The turn ended without an answer.',
 }
 
+/** Every open page, so a reminder that comes due reaches whichever is open. */
+const SOCKETS = new Set()
+
+/**
+ * A reminder came due. Sent to every open page, which says it and pins it on
+ * screen, and shown as a Windows notification too, so it is not missed with
+ * the page in the background or not switched on. Delivered once either worked;
+ * otherwise it waits, and goes out the next time a page connects.
+ */
+async function deliverReminder(r) {
+  const late = Date.now() - r.at > 90_000
+  const frame = JSON.stringify({ type: 'reminder', id: r.id, text: r.text, late })
+  let reached = false
+  for (const s of SOCKETS) {
+    if (s.readyState === s.OPEN) {
+      s.send(frame)
+      reached = true
+    }
+  }
+  const shown = await toast(
+    LANG === 'es' ? 'Jarvis · Recordatorio' : 'Jarvis · Reminder',
+    late ? `${r.text} (${LANG === 'es' ? 'era para las' : 'was due'} ${describeWhen(r.at).split(' ')[0]})` : r.text,
+  ).catch(() => false)
+  console.log(`[jarvis] reminder due: "${r.text}" -> ${reached ? 'page' : 'no page'}${shown ? ' + notification' : ''}`)
+  return reached || shown
+}
+const REMINDER_CLOCK = REMINDERS ? startReminderClock(REMINDERS, deliverReminder) : null
+if (REMINDERS) {
+  const n = REMINDERS.pending().length
+  console.log(`[jarvis] reminders on${n ? ` · ${n} waiting` : ''}`)
+}
+console.log(
+  `[jarvis] instant commands ${INSTANT ? 'on' : 'off'} · PC control ${PC ? 'on' : IS_WINDOWS ? 'off' : 'off (Windows only)'} · daily briefing ${BRIEFING ? 'on' : 'off'}`,
+)
+
 wss.on('connection', (socket) => {
   console.log('[jarvis] client connected')
+  SOCKETS.add(socket)
+  // Anything that came due while no page was open goes out now.
+  if (REMINDER_CLOCK) setTimeout(() => void REMINDER_CLOCK.tick(), 1500)
+
+  // The first page of the day gets the briefing. Marked as given the moment it
+  // is sent, so a reload or a reconnect later today does not repeat it.
+  if (BRIEFING && briefingDue(JARVIS_DIR)) {
+    markBriefed(JARVIS_DIR)
+    const city = process.env.JARVIS_CITY?.trim() || ''
+    const reminders = REMINDERS
+      ? REMINDERS.today().map((r) => `${describeWhen(r.at).split(' ')[0]} ${r.text}`)
+      : []
+    socket.send(JSON.stringify({ type: 'briefing', text: briefingPrompt({ city, reminders, lang: LANG }) }))
+  }
 
   // Answer the HUD straight away rather than making it wait for the agent's
   // first turn. Refined later by the real init message.
@@ -1256,7 +1339,9 @@ wss.on('connection', (socket) => {
       if (closed || text == null) return
       yield {
         type: 'user',
-        message: { role: 'user', content: text },
+        // The local date and time ride in front of every question: the model
+        // has no clock of its own. See clock.mjs.
+        message: { role: 'user', content: stampQuestion(text) },
         parent_tool_use_id: null,
       }
     }
@@ -1286,6 +1371,8 @@ wss.on('connection', (socket) => {
   let turnTools = 0
   /** The effort level the session is set to right now. */
   let currentEffort = EFFORT
+  /** When the agent last produced anything at all, for the stall watchdog. */
+  let lastActivity = 0
   const sendTurn = (msg) => send({ ...msg, ask: answering })
 
   /**
@@ -1399,6 +1486,8 @@ wss.on('connection', (socket) => {
     // Remembering is a note to self, done in an instant; a badge and a
     // "working on it" for it would be louder than the thing itself.
     if (name.startsWith('mcp__jarvis_memory__')) return
+    // Setting a reminder or turning the volume up is equally instant.
+    if (name.startsWith('mcp__jarvis_time__') || name.startsWith('mcp__jarvis_pc__')) return
     if (decideTool(name)) return sendTurn({ type: 'tool', name })
     if (id) heldTools.set(id, name)
   }
@@ -1441,6 +1530,12 @@ wss.on('connection', (socket) => {
         ...(DISABLED.has('camera') ? {} : { jarvis_eyes: visionServer(ask) }),
         // Notes kept between conversations, in ~/.jarvis/notes.md.
         ...(MEMORY ? { jarvis_memory: memoryServer(MEMORY) } : {}),
+        // Reminders and timers, in ~/.jarvis/reminders.json.
+        ...(REMINDERS
+          ? { jarvis_time: reminderServer(REMINDERS, { onChange: () => void REMINDER_CLOCK?.tick() }) }
+          : {}),
+        // Volume, music, lock, open apps. Windows only.
+        ...(PC ? { jarvis_pc: pcServer() } : {}),
       },
       // A plain system prompt, not the claude_code preset. The preset is
       // tuned for a coding agent — verbose, file-oriented, and a large chunk
@@ -1483,7 +1578,9 @@ wss.on('connection', (socket) => {
       // without this line nothing in the project has a say at all.
       model: MODEL,
       effort: EFFORT,
-      maxTurns: 24,
+      // Raised from 24: a real research job (search, open three pages, compare)
+      // ran out of steps half way. JARVIS_MAX_TURNS to change it.
+      maxTurns: MAX_TURNS,
       // Nothing resumes a JARVIS session — every socket starts a new one — so
       // the transcript the SDK writes by default is only ever a record: every
       // question, every tool result (a page JARVIS read, a mail it opened, a
@@ -1532,6 +1629,7 @@ wss.on('connection', (socket) => {
   ;(async () => {
     try {
       for await (const msg of session) {
+        lastActivity = Date.now()
         if (process.env.JARVIS_DEBUG === '1') {
           console.log(
             '[msg]',
@@ -1703,6 +1801,22 @@ wss.on('connection', (socket) => {
       const text = msg.text
       const id = typeof msg.id === 'string' ? msg.id : null
       asking = Promise.all([asking, settling.catch(() => {})]).then(async () => {
+        // "Turn it up", "pause", "qué hora es": done here and answered in a
+        // fraction of a second, without the model. Anything it cannot do (no
+        // app by that name, not Windows) falls through to the model as usual.
+        if (INSTANT) {
+          const instant = matchInstant(text)
+          if (instant && (PC || instant.kind === 'time' || instant.kind === 'date')) {
+            const started = Date.now()
+            const line = await runInstant(instant, { lang: LANG }).catch(() => null)
+            if (line) {
+              console.log(`[jarvis] instant ${instant.kind} in ${Date.now() - started}ms`)
+              send({ type: 'text', delta: line, ask: id })
+              send({ type: 'done', text: line, costUsd: 0, ask: id })
+              return
+            }
+          }
+        }
         const effort = effortFor(text)
         if (effort !== currentEffort) {
           try {
@@ -1719,6 +1833,7 @@ wss.on('connection', (socket) => {
         answering = id
         asked = text
         turnStartedAt = Date.now()
+        lastActivity = turnStartedAt
         firstWordAt = 0
         turnTools = 0
         if (deliver) {
@@ -1757,8 +1872,29 @@ wss.on('connection', (socket) => {
     }
   })
 
+  /**
+   * The stall watchdog. A turn that has produced nothing at all — no word, no
+   * tool, no result — for STALL_MS is stuck (a tool that never answers, a
+   * network call hanging), and used to leave Jarvis thinking for ever. It is
+   * stopped, he says so, and the next question works normally.
+   */
+  const watchdog = setInterval(() => {
+    if (!turnStartedAt || !answering || Date.now() - lastActivity < STALL_MS) return
+    console.error(`[jarvis] turn stalled for ${Math.round((Date.now() - lastActivity) / 1000)}s; stopping it`)
+    sendTurn({
+      type: 'error',
+      message: LANG === 'es' ? 'Eso se ha quedado atascado y lo he detenido.' : 'That got stuck, so it was stopped.',
+    })
+    cancelledAsk = answering
+    turnStartedAt = 0
+    void Promise.resolve(session.interrupt?.()).catch(() => {})
+  }, 10_000)
+  watchdog.unref?.()
+
   socket.on('close', () => {
     console.log('[jarvis] client disconnected')
+    SOCKETS.delete(socket)
+    clearInterval(watchdog)
     closed = true
     deliver?.(null)
     session.close?.()

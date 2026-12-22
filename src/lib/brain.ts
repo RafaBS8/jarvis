@@ -5,7 +5,7 @@ import type { AskHandlers, Msg } from './anthropic'
 import type { Blade, Panel } from '../store'
 
 export type { AskHandlers, Msg }
-export type { ConnectionState } from './bridge'
+export type { ConnectionState, Reminder } from './bridge'
 
 /**
  * Picks the brain. Both backends answer a question and stream text and tool
@@ -128,4 +128,14 @@ export function watchConnection(
 /** Labels for the HUD's SYSTEMS rail. */
 export function connectedLabels(): string[] {
   return usingBridge ? bridge.bridgeServers() : direct.connectedLabels()
+}
+
+/** A reminder that came due. Bridge only: reminders live in the bridge. */
+export function watchReminders(fn: (r: bridge.Reminder) => void): void {
+  if (usingBridge) bridge.watchReminders(fn)
+}
+
+/** The once-a-day briefing, if the bridge says one is due. */
+export function watchBriefing(fn: (prompt: string) => void): void {
+  if (usingBridge) bridge.watchBriefing(fn)
 }

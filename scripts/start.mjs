@@ -182,6 +182,18 @@ const paint = (tag, colour) => (line) =>
 
 const children = []
 
+/**
+ * Self-healing. If the bridge or the page server stops on its own, it is
+ * started again rather than taking the whole of Jarvis down with it; the page
+ * reconnects by itself and says he is back. Five restarts inside two minutes
+ * means something is really wrong (a broken install, a port taken), so then it
+ * stops and says so instead of looping. JARVIS_RESTART=0 turns it off.
+ */
+const RESTART = process.env.JARVIS_RESTART?.trim() !== '0'
+const RESTART_WINDOW_MS = 2 * 60_000
+const MAX_RESTARTS = 5
+const restarts = new Map()
+
 function run(name, command, args, colour, env) {
   const label = paint(name, colour)
   const child = spawn(command, args, {
@@ -195,11 +207,34 @@ function run(name, command, args, colour, env) {
     shutdown(1)
   })
   child.on('exit', (code, signal) => {
+    const at = children.indexOf(child)
+    if (at !== -1) children.splice(at, 1)
+    if (stopping) return
     if (signal) console.log(`${name} was stopped by ${signal}.`)
-    // If either half dies the other is useless, so take the whole thing down
-    // rather than leave a half-running app that looks alive but cannot answer.
-    console.log(`\x1b[${colour}m${name}\x1b[0m exited (${code}); stopping the rest.`)
-    shutdown(code ?? 0)
+    const now = Date.now()
+    const recent = (restarts.get(name) ?? []).filter((t) => now - t < RESTART_WINDOW_MS)
+    if (RESTART && recent.length < MAX_RESTARTS) {
+      recent.push(now)
+      restarts.set(name, recent)
+      const wait = 1000 * recent.length
+      console.log(
+        `\x1b[${colour}m${name}\x1b[0m stopped (${code ?? signal}); restarting it in ${wait / 1000}s` +
+          ` (restart ${recent.length} of ${MAX_RESTARTS} allowed in two minutes).`,
+      )
+      setTimeout(() => {
+        // The browser opens once, on the first start, not on every restart.
+        if (!stopping) run(name, command, args.filter((a) => a !== '--open'), colour, env)
+      }, wait)
+      return
+    }
+    // Restarting is off, or it kept dying: the other half is useless alone,
+    // so take the whole thing down rather than leave something that looks
+    // alive but cannot answer.
+    console.log(
+      `\x1b[${colour}m${name}\x1b[0m exited (${code})` +
+        (RESTART ? ' and kept stopping, so Jarvis is shutting down. The reason is in the lines above.' : '; stopping the rest.'),
+    )
+    shutdown(code || (RESTART ? 1 : 0))
   })
   children.push(child)
   return child
