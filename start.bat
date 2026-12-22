@@ -49,6 +49,23 @@ rem separated names, as listed by "claude mcp list"). Unset means all of them.
 rem Every server you leave out starts faster and answers sooner.
 rem set JARVIS_MCP_SERVERS=playwright
 
+rem Your city, for the weather in the daily briefing (the first time Jarvis
+rem starts each day he gives you the date, the weather and today's reminders):
+rem set JARVIS_CITY=Madrid
+
+rem Turn the daily briefing off:
+rem set JARVIS_BRIEFING=0
+
+rem Instant commands ("turn it up", "pause", "open Spotify", "what time is it")
+rem are done straight away without asking Claude. Turn them off with:
+rem set JARVIS_INSTANT=0
+
+rem If part of Jarvis crashes it restarts by itself. Turn that off with:
+rem set JARVIS_RESTART=0
+
+rem How many steps Jarvis may take on one question (default 60):
+rem set JARVIS_MAX_TURNS=60
+
 rem Developer mode: live-reloads the page when you edit the code, but loads
 rem slower. Leave it off for everyday use.
 rem set JARVIS_DEV=1

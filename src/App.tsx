@@ -5,6 +5,7 @@ import { Boot, BOOT_MS } from './ui/Boot'
 import { Ignition } from './ui/Ignition'
 import { GothamHud } from './ui/GothamHud'
 import { Diagnostics } from './ui/Diagnostics'
+import { Composer } from './ui/Composer'
 import { useStore } from './store'
 import { startVoice, type Voice, type VoiceMode } from './lib/voice'
 import { createSpeaker, cycleVoice, currentVoiceName } from './lib/tts'
@@ -26,6 +27,8 @@ import {
   watchCapture,
   watchUi,
   watchConnection,
+  watchReminders,
+  watchBriefing,
   connectedLabels,
   usingBridge,
   type Msg,
@@ -124,7 +127,7 @@ export default function App() {
 
   // -- one turn -------------------------------------------------------------
 
-  const respond = async (said: string): Promise<void> => {
+  const respond = async (said: string, opts: { hidden?: boolean } = {}): Promise<void> => {
     const mine = ++turn.current
     const stale = () => mine !== turn.current
 
@@ -135,7 +138,9 @@ export default function App() {
     s.clearPanels()
     s.clearBlades()
     s.setCaption('')
-    s.pushTurn({ id: newId(), role: 'user', text: said })
+    // The briefing's instruction is not something the user said, so it stays
+    // off the transcript; only his answer shows.
+    if (!opts.hidden) s.pushTurn({ id: newId(), role: 'user', text: said })
     s.setPhase('thinking')
 
     const spk = createSpeaker()
@@ -223,6 +228,8 @@ export default function App() {
 
   /** What the voice loop should do with what it hears, derived from phase. */
   const mode = (): VoiceMode => {
+    // Muted with M: he hears nothing at all, not even his name.
+    if (store.getState().muted) return 'deaf'
     switch (store.getState().phase) {
       case 'offline':
       case 'boot':
@@ -317,6 +324,51 @@ export default function App() {
     store.getState().setError(message)
   }
 
+  // -- typed questions, reminders, the briefing ------------------------------
+
+  /** A question typed in the box (Enter). Same as saying it, interrupting him
+   *  if he is mid-answer. */
+  const sendTyped = (text: string) => {
+    const phase = store.getState().phase
+    if (phase === 'offline' || phase === 'boot') return
+    store.getState().setError(null)
+    if (phase === 'thinking' || phase === 'tooling' || phase === 'speaking') onSpeechStart()
+    void respond(text)
+  }
+
+  /**
+   * Say something he was not asked, such as a reminder, as soon as he is free:
+   * never over the top of an answer, and never before he is switched on.
+   */
+  const announce = (line: string) => {
+    const tryNow = () => {
+      const phase = store.getState().phase
+      if (phase === 'offline' || phase === 'boot') return false
+      if (phase === 'thinking' || phase === 'tooling' || phase === 'speaking' || phase === 'waking') {
+        return false
+      }
+      sfx.play('wake')
+      const spk = createSpeaker()
+      speaker.current = spk
+      spk.say(line)
+      void spk.end()
+      return true
+    }
+    if (tryNow()) return
+    const timer = setInterval(() => {
+      if (tryNow()) clearInterval(timer)
+    }, 700)
+    // Ten minutes of being busy, or never switched on: the note on screen and
+    // the Windows notification still carry it.
+    setTimeout(() => clearInterval(timer), 10 * 60_000)
+  }
+
+  const escapeHtml = (t: string) =>
+    t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
+
+  /** The briefing waiting for the boot to finish. */
+  const briefing = useRef<string | null>(null)
+
   // -- power on -------------------------------------------------------------
 
   const powerOn = async () => {
@@ -363,6 +415,32 @@ export default function App() {
     s.setPhase('boot')
 
     watchServers((servers) => store.getState().setConnected(servers))
+
+    // A reminder or timer came due: pinned on screen until the next question,
+    // and said out loud as soon as he is free.
+    watchReminders((r) => {
+      store.getState().pushPanel({
+        id: `reminder-${r.id || newId()}`,
+        title: LANG === 'es' ? (r.late ? 'RECORDATORIO · PERDIDO' : 'RECORDATORIO') : r.late ? 'REMINDER · MISSED' : 'REMINDER',
+        html: `<p style="font-size:1.25em">${escapeHtml(r.text)}</p>`,
+        anim: 'materialise',
+        slot: 'right',
+        accent: 'amber',
+        hold: 'turn',
+      })
+      announce(
+        LANG === 'es'
+          ? `Señor, ${r.late ? 'un recordatorio que tenía mientras estaba apagado' : 'un recordatorio'}: ${r.text}`
+          : `Sir, ${r.late ? 'a reminder from while I was off' : 'a reminder'}: ${r.text}`,
+      )
+    })
+
+    // The first start of the day: the bridge sends the briefing to ask for.
+    // Asked once the boot has finished, or straight away if it already has.
+    watchBriefing((prompt) => {
+      if (store.getState().phase === 'dormant') void respond(prompt, { hidden: true })
+      else briefing.current = prompt
+    })
     watchPanels((panel) => store.getState().pushPanel(panel))
     watchBlades((blade) => store.getState().pushBlade(blade))
 
@@ -457,9 +535,8 @@ export default function App() {
       if (state === 'lost') {
         store.getState().setError('Bridge connection lost — reconnecting.')
       } else if (state === 'reconnected') {
-        store
-          .getState()
-          .setError('Bridge reconnected. The last few exchanges were carried over.')
+        store.getState().setError(null)
+        announce(LANG === 'es' ? 'De nuevo en línea, señor.' : 'Back online, sir.')
       }
     })
     const warming = warm().catch((err: Error) => s.setError(err.message))
@@ -526,6 +603,10 @@ export default function App() {
     })
 
     store.getState().setPhase('dormant')
+
+    const brief = briefing.current
+    briefing.current = null
+    if (brief) void respond(brief, { hidden: true })
   }
 
   // -- clap to start --------------------------------------------------------
@@ -661,6 +742,29 @@ export default function App() {
         return
       }
 
+      // M switches the microphone off and on. Off, he hears nothing — not even
+      // his name — until M is pressed again; typing (Enter) still works.
+      if (e.key === 'm' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        const muted = !store.getState().muted
+        store.getState().setMuted(muted)
+        if (muted) {
+          const ph = store.getState().phase
+          if (ph === 'listening' || ph === 'waking') goDormant()
+        }
+        sfx.play(muted ? 'done' : 'listen')
+        return
+      }
+
+      // Enter opens the box to type a question instead of saying it.
+      if (e.key === 'Enter' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const ph = store.getState().phase
+        if (ph === 'offline' || ph === 'boot') return
+        e.preventDefault()
+        store.getState().setTyping(true)
+        return
+      }
+
       // Escape stands the whole thing down — the one thing the old build had
       // no key for at all.
       if (e.key === 'Escape') {
@@ -734,7 +838,21 @@ export default function App() {
       <Hud />
       <Boot />
       <Diagnostics />
+      <Composer onSend={sendTyped} />
+      <MicState />
       <Ignition onStart={() => void powerOn()} />
     </>
+  )
+}
+
+/** A small notice while the microphone is off (M), so a silent Jarvis is never a mystery. */
+function MicState() {
+  const muted = useStore((s) => s.muted)
+  const phase = useStore((s) => s.phase)
+  if (!muted || phase === 'offline' || phase === 'boot') return null
+  return (
+    <div className="mic-muted" role="status">
+      {LANG === 'es' ? 'MICRÓFONO APAGADO · M para encenderlo · Intro para escribir' : 'MIC OFF · M to turn it on · Enter to type'}
+    </div>
   )
 }

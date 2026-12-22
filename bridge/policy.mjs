@@ -158,6 +158,14 @@ export function decideTool(name, allowWrites = false) {
     // you every time the page reloads.
     if (server === 'jarvis_memory') return true
 
+    // Reminders, in the same folder, for the same reason.
+    if (server === 'jarvis_time') return true
+
+    // The volume, the music keys, locking the screen and opening an installed
+    // app. Nothing here can lose data or reach anyone, and "turn it down" held
+    // behind write access would be absurd.
+    if (server === 'jarvis_pc') return true
+
     const tool = mcpToolOf(name)
     if (EFFECTFUL_VERB.test(tool) && !VETO_EXEMPT.has(`${server}__${tool}`)) {
       return allowWrites

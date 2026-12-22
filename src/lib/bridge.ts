@@ -34,6 +34,7 @@ type Frame = {
   mode?: string
   seconds?: number
   when?: string
+  late?: boolean
   servers?: Array<string | { name?: string }>
 }
 
@@ -109,6 +110,20 @@ export function watchUi(fn: (op: string, args: any) => void) {
  *   'reconnected' — we're back, on a fresh session with no memory of the above.
  */
 export type ConnectionState = 'open' | 'lost' | 'reconnected'
+
+/** A reminder or timer that just came due. Pushed by the bridge, unasked. */
+export type Reminder = { id: string; text: string; late: boolean }
+let onReminder: ((r: Reminder) => void) | null = null
+export function watchReminders(fn: (r: Reminder) => void) {
+  onReminder = fn
+}
+
+/** The once-a-day briefing: the instruction to ask, sent by the bridge on the
+ *  first connection of the day. */
+let onBriefing: ((prompt: string) => void) | null = null
+export function watchBriefing(fn: (prompt: string) => void) {
+  onBriefing = fn
+}
 let onConnection: ((state: ConnectionState) => void) | null = null
 export function watchConnection(fn: (state: ConnectionState) => void) {
   onConnection = fn
@@ -136,20 +151,24 @@ let firstReady = deferred()
 
 let everConnected = false
 
-/** Backoff for the automatic re-dial. It gives up after the last delay rather
- *  than retrying forever — a bridge that has been down for half a minute is
- *  usually one you stopped on purpose, and the next ask() re-dials anyway. */
+/** Backoff for the automatic re-dial: quick at first, then every
+ *  RECONNECT_SLOW_MS for as long as the page is open. */
 const RECONNECT_DELAYS = [500, 1000, 2000, 4000, 8000, 8000]
+/** After the list runs out it keeps trying at this pace, for ever: the
+ *  launcher restarts a bridge that stopped, and he should come back by himself
+ *  when it does rather than wait for someone to speak. */
+const RECONNECT_SLOW_MS = 10_000
 let attempt = 0
 let reconnectTimer = 0
 
 function scheduleReconnect() {
-  if (attempt >= RECONNECT_DELAYS.length) return
-  const delay = RECONNECT_DELAYS[attempt]
+  const delay = RECONNECT_DELAYS[attempt] ?? RECONNECT_SLOW_MS
   attempt += 1
   clearTimeout(reconnectTimer)
   reconnectTimer = window.setTimeout(() => {
-    void connect().catch(() => {})
+    // A failed dial does not reach onclose's "lost" branch (it never became
+    // the socket), so the next attempt is scheduled from here.
+    void connect().catch(() => scheduleReconnect())
   }, delay)
 }
 
@@ -203,6 +222,10 @@ function dispatch(ws: WebSocket) {
           .then(reply)
           .catch((err) => reply({ error: String(err?.message ?? err) }))
       }
+    } else if (msg.type === 'reminder' && msg.text) {
+      onReminder?.({ id: msg.id ?? '', text: msg.text, late: msg.late === true })
+    } else if (msg.type === 'briefing' && msg.text) {
+      onBriefing?.(msg.text)
     } else if (msg.type === 'ui' && msg.op) {
       // A `ui` frame with no args is normal — reset and clear take none — so an
       // absent args object is an empty one, not a reason to drop the command.
