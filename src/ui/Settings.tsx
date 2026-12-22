@@ -10,7 +10,7 @@ type Field = {
   key: string
   label: string
   options?: Array<[string, string]>
-  kind?: 'number' | 'text'
+  kind?: 'number' | 'text' | 'secret'
   /** What is in effect when nothing is set. */
   def?: string
 }
@@ -35,6 +35,14 @@ const FIELDS: Field[] = [
   { key: 'askFirst', def: '1', label: t('Ask before acting', 'Preguntar antes de actuar'), options: [['1', t('On', 'Sí')], ['0', t('Off (refuse instead)', 'No (rechazar)')]] },
   { key: 'echoGuard', def: '0', label: t('Echo guard (laptop speakers)', 'Anti-eco (altavoces del portátil)'), options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]] },
   { key: 'autoUpdate', def: '1', label: t('Update when starting', 'Actualizar al arrancar'), options: [['1', t('On', 'Sí')], ['0', t('Off', 'No')]] },
+  {
+    key: 'google',
+    def: '0',
+    label: t('Gmail, Calendar, Drive (link them in claude.ai first)', 'Gmail, Calendar, Drive (antes vincúlelos en claude.ai)'),
+    options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]],
+  },
+  { key: 'telegramToken', label: t('Telegram bot token (from @BotFather)', 'Token del bot de Telegram (de @BotFather)'), kind: 'secret' },
+  { key: 'telegramChat', label: t('Telegram chat id (the bot tells you)', 'Chat de Telegram (se lo dice el bot)'), kind: 'text' },
 ]
 
 /** Restarting: reload the page once the bridge is back, so new settings for
@@ -107,12 +115,13 @@ export function Settings() {
                   </select>
                 ) : (
                   <input
-                    type={f.kind === 'number' ? 'number' : 'text'}
+                    type={f.kind === 'number' ? 'number' : f.kind === 'secret' ? 'password' : 'text'}
+                    autoComplete="off"
                     step={f.kind === 'number' ? 0.05 : undefined}
                     min={f.kind === 'number' ? 0.7 : undefined}
                     max={f.kind === 'number' ? 1.6 : undefined}
                     value={values[f.key] ?? ''}
-                    placeholder={f.kind === 'number' ? '1.15' : t('e.g. Madrid', 'p. ej. Madrid')}
+                    placeholder={f.kind === 'number' ? '1.15' : f.key === 'city' ? t('e.g. Madrid', 'p. ej. Madrid') : ''}
                     onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                   />
                 )}

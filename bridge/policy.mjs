@@ -170,6 +170,12 @@ export function decideTool(name, allowWrites = false) {
     // nothing, like the camera above.
     if (server === 'jarvis_screen') return true
 
+    // Pilot mode reads freely; clicking and typing in the user's apps is an
+    // action, so it needs write access or the user's yes (ask first).
+    if (server === 'jarvis_pilot') {
+      return /^pilot_(windows|focus|read)$/.test(mcpToolOf(name)) || allowWrites
+    }
+
     const tool = mcpToolOf(name)
     if (EFFECTFUL_VERB.test(tool) && !VETO_EXEMPT.has(`${server}__${tool}`)) {
       return allowWrites
