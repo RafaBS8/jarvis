@@ -35,7 +35,13 @@ public static class JarvisPilot {
 '@
 [JarvisPilot]::SetProcessDPIAware() | Out-Null
 $A = [System.Windows.Automation.AutomationElement]
-function Get-Front { $A::FromHandle([JarvisPilot]::GetForegroundWindow()) }
+function Get-Front {
+  $h = [IntPtr]::Zero
+  if ($env:JARVIS_PILOT_HWND) { $h = [IntPtr][long]$env:JARVIS_PILOT_HWND }
+  if ($h -eq [IntPtr]::Zero) { $h = [JarvisPilot]::GetForegroundWindow() }
+  if ($h -eq [IntPtr]::Zero) { Write-Output 'NOWINDOW'; exit 6 }
+  $A::FromHandle($h)
+}
 function Get-Controls($root) {
   $cond = New-Object System.Windows.Automation.AndCondition(
     (New-Object System.Windows.Automation.PropertyCondition($A::IsControlElementProperty, $true)),
@@ -65,8 +71,15 @@ function Find-Target($list) {
 
 const MAX_CONTROLS = 160
 
+/**
+ * The window pilot_focus last brought forward. Used when Windows reports no
+ * window in front (it can, for a moment, or for a process started in the
+ * background), so the next read or click still has somewhere to go.
+ */
+let lastWindow = ''
+
 const run = (body, env = {}, timeoutMs = 20_000) =>
-  runPowerShell(PRELUDE + body, { JARVIS_PILOT_MAX: String(MAX_CONTROLS), ...env }, timeoutMs)
+  runPowerShell(PRELUDE + body, { JARVIS_PILOT_MAX: String(MAX_CONTROLS), JARVIS_PILOT_HWND: lastWindow, ...env }, timeoutMs)
 
 export async function listWindows() {
   return runPowerShell(
@@ -75,16 +88,20 @@ export async function listWindows() {
 }
 
 export async function focusWindow(title) {
-  return run(
+  const r = await run(
     `
 $t = $env:JARVIS_PILOT_TITLE
 $p = Get-Process | Where-Object { $_.MainWindowTitle -like ('*' + $t + '*') -or $_.ProcessName -like ('*' + $t + '*') } | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $p) { exit 3 }
 [JarvisPilot]::ShowWindow($p.MainWindowHandle, 9) | Out-Null
 [JarvisPilot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+Write-Output ('HWND ' + $p.MainWindowHandle.ToInt64())
 Write-Output $p.MainWindowTitle`,
     { JARVIS_PILOT_TITLE: String(title).slice(0, 80) },
   )
+  const m = r.out.match(/^HWND (\d+)/m)
+  if (r.ok && m) lastWindow = m[1]
+  return { ...r, out: r.out.replace(/^HWND \d+\r?\n?/m, '') }
 }
 
 export async function readFront() {
@@ -163,7 +180,9 @@ const reply = (r, fallback) => {
   if (r.ok) return { content: [{ type: 'text', text: r.out || 'Done.' }] }
   const why = /REFUSED/.test(r.out)
     ? 'Refused: that is a password field. Ask the user to type it themselves.'
-    : r.err?.includes('timed out')
+    : /NOWINDOW/.test(r.out)
+      ? 'No window is in front. Use pilot_windows, then pilot_focus on the one to work in.'
+      : r.err?.includes('timed out')
       ? 'The window did not answer in time.'
       : fallback
   return { content: [{ type: 'text', text: why }], isError: true }
