@@ -363,8 +363,9 @@ const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS
  */
 const SCREEN = IS_WINDOWS && process.env.JARVIS_SCREEN === '1' && !DISABLED.has('screen')
 
-/** Pilot mode: working Windows apps by name. Off with JARVIS_DISABLE=pilot. */
-const PILOT = IS_WINDOWS && !DISABLED.has('pilot')
+/** Pilot mode: working Windows apps by name. Off with JARVIS_PILOT=0 (the
+ *  settings screen) or JARVIS_DISABLE=pilot. */
+const PILOT = IS_WINDOWS && process.env.JARVIS_PILOT !== '0' && !DISABLED.has('pilot')
 
 /** The to-do list. See todo.mjs. Off with JARVIS_DISABLE=todo. */
 const TODO = DISABLED.has('todo') ? null : todoStore({ dir: JARVIS_DIR })
