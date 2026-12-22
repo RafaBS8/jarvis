@@ -42,6 +42,12 @@ const FIELDS: Field[] = [
     options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]],
   },
   {
+    key: 'pilot',
+    def: '1',
+    label: t('Pilot mode (Jarvis clicks and types in your apps)', 'Modo piloto (Jarvis pulsa y escribe en sus apps)'),
+    options: [['1', t('On', 'Sí')], ['0', t('Off', 'No')]],
+  },
+  {
     key: 'google',
     def: '0',
     label: t('Gmail, Calendar, Drive (link them in claude.ai first)', 'Gmail, Calendar, Drive (antes vincúlelos en claude.ai)'),

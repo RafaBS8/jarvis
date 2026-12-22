@@ -273,7 +273,9 @@ chose.
   Spotify, play my playlist". He reads the front window's controls by name
   (Windows UI Automation) and clicks and types by name; the first action of a
   request asks you once, Escape stops him, and he never types into password
-  fields. `JARVIS_DISABLE=pilot` removes it.
+  fields. "Pilot mode" in settings (or `JARVIS_PILOT=0`) turns it off.
+  Settings are kept per computer (`~/.jarvis/settings.json`), so a work PC and
+  a home PC can differ.
 - **Gmail, Calendar, Drive.** Link them in claude.ai (Settings → Connectors),
   then turn on "Gmail, Calendar, Drive" in settings (O) or set
   `JARVIS_ACCOUNT_CONNECTORS=1`. Reading is free; sending or creating asks
