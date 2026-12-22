@@ -260,7 +260,8 @@ chose.
   for laptop speakers. Talking over him then no longer stops him; Space does.
 - **"What's on my screen?" (Windows).** `look_at_screen` takes a picture of the
   screen or the window in front, only when asked, and is not saved anywhere.
-  `JARVIS_DISABLE=screen` removes it.
+  Off unless `JARVIS_SCREEN=1` (or "Screen reading" in settings): some
+  antivirus software flags the capture script.
 - **Settings screen (O).** Everything below without editing start.bat, saved in
   `~/.jarvis/settings.json` (it wins over start.bat), plus Start with Windows.
   "Save and restart" restarts both halves and reloads the page.

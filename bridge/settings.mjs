@@ -31,6 +31,7 @@ export const FIELDS = {
   askFirst: { env: 'JARVIS_ASK_FIRST', options: ['1', '0'] },
   echoGuard: { env: 'JARVIS_ECHO_GUARD', options: ['0', '1'] },
   autoUpdate: { env: 'JARVIS_AUTO_UPDATE', options: ['1', '0'] },
+  screen: { env: 'JARVIS_SCREEN', options: ['0', '1'] },
   google: { env: 'JARVIS_ACCOUNT_CONNECTORS', options: ['0', '1'] },
   telegramToken: { env: 'JARVIS_TELEGRAM_TOKEN', text: 100 },
   telegramChat: { env: 'JARVIS_TELEGRAM_CHAT', text: 30 },
