@@ -41,6 +41,8 @@ import {
 import { BRIEFING_DEFAULT, briefingDue, briefingPrompt, markBriefed } from './briefing.mjs'
 import { TODO_PROMPT, todoServer, todoStore } from './todo.mjs'
 import { SCREEN_PROMPT, screenServer } from './screen.mjs'
+import { PILOT_PROMPT, pilotServer } from './pilot.mjs'
+import { TELEGRAM_PROMPT, startTelegram } from './telegram.mjs'
 import { currentSettings, startWithWindows, startsWithWindows, writeSettings } from './settings.mjs'
 import {
   builtinTools,
@@ -357,6 +359,9 @@ const REMINDERS = DISABLED.has('reminders') ? null : reminderStore({ dir: JARVIS
 /** "What's on my screen?" Windows only. Off with JARVIS_DISABLE=screen. */
 const SCREEN = IS_WINDOWS && !DISABLED.has('screen')
 
+/** Pilot mode: working Windows apps by name. Off with JARVIS_DISABLE=pilot. */
+const PILOT = IS_WINDOWS && !DISABLED.has('pilot')
+
 /** The to-do list. See todo.mjs. Off with JARVIS_DISABLE=todo. */
 const TODO = DISABLED.has('todo') ? null : todoStore({ dir: JARVIS_DIR })
 
@@ -468,6 +473,16 @@ const enforcePolicy = async (input) => {
     },
   }
 }
+
+/** Gmail, Calendar and Drive, when the claude.ai connectors are let in. */
+const PROMPT_ACCOUNT = `Mail, calendar and files (the user's claude.ai connectors):
+- Use them for "any mail from…", "what's on my calendar", "find the document
+  about…". Read and summarise in a sentence or two; never read a whole email
+  aloud unless asked. Show long things on a blade.
+- Sending, replying, creating or changing events and files is shown to the user
+  to approve first. Prefer drafting over sending unless they said send.
+
+`
 
 /** What a tool call will do, in a line, for the ask-first card. */
 function describeCall(input) {
@@ -661,6 +676,8 @@ const SYSTEM_PROMPT = [
   TODO ? TODO_PROMPT : '',
   PC ? PC_PROMPT : '',
   SCREEN ? SCREEN_PROMPT : '',
+  PILOT ? PILOT_PROMPT : '',
+  ACCOUNT_CONNECTORS ? PROMPT_ACCOUNT : '',
   PROMPT_BLADES,
   DISABLED.has('interface') ? '' : PROMPT_INTERFACE,
   DISABLED.has('browser') ? '' : PROMPT_BROWSER,
@@ -1374,9 +1391,117 @@ async function deliverReminder(r) {
     LANG === 'es' ? 'Jarvis · Recordatorio' : 'Jarvis · Reminder',
     late ? `${r.text} (${LANG === 'es' ? 'era para las' : 'was due'} ${describeWhen(r.at).split(' ')[0]})` : r.text,
   ).catch(() => false)
-  console.log(`[jarvis] reminder due: "${r.text}" -> ${reached ? 'page' : 'no page'}${shown ? ' + notification' : ''}`)
-  return reached || shown
+  const phoned = TELEGRAM
+    ? await TELEGRAM.notify(`⏰ ${LANG === 'es' ? 'Recordatorio' : 'Reminder'}: ${r.text}`)
+    : false
+  console.log(
+    `[jarvis] reminder due: "${r.text}" -> ${reached ? 'page' : 'no page'}${shown ? ' + notification' : ''}${phoned ? ' + telegram' : ''}`,
+  )
+  return reached || shown || phoned
 }
+/**
+ * Telegram: Jarvis on the phone. A separate agent session of its own, made on
+ * the first message, with what makes sense away from the screen: memory,
+ * reminders, the to-do list, the PC keys, search and the MCP servers. No
+ * blades, interface, camera, screen or pilot. Nothing that changes things
+ * unless JARVIS_ALLOW_WRITES is set: there is no card to say yes on.
+ */
+const TELEGRAM_TOKEN = process.env.JARVIS_TELEGRAM_TOKEN?.trim() || ''
+const TELEGRAM_CHAT = process.env.JARVIS_TELEGRAM_CHAT?.trim() || ''
+
+function telegramBrain() {
+  const inbox = []
+  let deliver = null
+  let waiting = null
+  let session = null
+
+  async function* messages() {
+    for (;;) {
+      const text = inbox.shift() ?? (await new Promise((resolve) => (deliver = resolve)))
+      yield { type: 'user', message: { role: 'user', content: stampQuestion(text) }, parent_tool_use_id: null }
+    }
+  }
+
+  const start = () => {
+    const prompt =
+      [
+        PROMPT_CORE,
+        LANG === 'es' ? PROMPT_SPANISH : '',
+        CLOCK_PROMPT,
+        REMINDERS ? REMINDER_PROMPT : '',
+        TODO ? TODO_PROMPT : '',
+        PC ? PC_PROMPT : '',
+        ACCOUNT_CONNECTORS ? PROMPT_ACCOUNT : '',
+        PROMPT_TOOLS,
+        '\n\n',
+        TELEGRAM_PROMPT,
+      ].join('') + (MEMORY ? `\n\n${MEMORY.promptSection()}` : '')
+    session = query({
+      prompt: messages(),
+      options: {
+        mcpServers: {
+          ...MCP_SERVERS,
+          ...(MEMORY ? { jarvis_memory: memoryServer(MEMORY) } : {}),
+          ...(REMINDERS ? { jarvis_time: reminderServer(REMINDERS, { onChange: () => void REMINDER_CLOCK?.tick() }) } : {}),
+          ...(TODO ? { jarvis_todo: todoServer(TODO) } : {}),
+          ...(PC ? { jarvis_pc: pcServer() } : {}),
+        },
+        systemPrompt: prompt,
+        cwd: WORKSPACE,
+        tools: builtinTools(ALLOW_WRITES),
+        hooks: { PreToolUse: [{ hooks: [enforcePolicy] }] },
+        settingSources: [],
+        strictMcpConfig: !ACCOUNT_CONNECTORS,
+        model: MODEL,
+        effort: EFFORT,
+        maxTurns: MAX_TURNS,
+        persistSession: false,
+        permissionMode: 'default',
+        canUseTool: async (name) =>
+          decideTool(name)
+            ? { behavior: 'allow' }
+            : {
+                behavior: 'deny',
+                message: 'Blocked: actions that change things cannot be approved from Telegram. Tell the user to ask at the computer.',
+              },
+      },
+    })
+    ;(async () => {
+      try {
+        for await (const msg of session) {
+          if (msg.type === 'result') {
+            const done = waiting
+            waiting = null
+            done?.(msg.subtype === 'success' ? (msg.result ?? '') : RESULT_FAILURES[msg.subtype] ?? RESULT_FAILURES.default)
+          }
+        }
+      } catch (err) {
+        console.error('[jarvis] telegram session ended:', err?.message ?? err)
+      }
+      // Ended: the next message starts a fresh one.
+      session = null
+      waiting?.(RESULT_FAILURES.default)
+      waiting = null
+    })()
+  }
+
+  return (text) =>
+    new Promise((resolve) => {
+      if (!session) start()
+      waiting = resolve
+      if (deliver) {
+        const d = deliver
+        deliver = null
+        d(text)
+      } else inbox.push(text)
+    })
+}
+
+const TELEGRAM =
+  TELEGRAM_TOKEN && !DISABLED.has('telegram')
+    ? startTelegram({ token: TELEGRAM_TOKEN, chatId: TELEGRAM_CHAT, ask: telegramBrain(), lang: LANG })
+    : null
+
 const REMINDER_CLOCK = REMINDERS ? startReminderClock(REMINDERS, deliverReminder) : null
 if (REMINDERS) {
   const n = REMINDERS.pending().length
@@ -1410,7 +1535,7 @@ wss.on('connection', (socket) => {
       ? REMINDERS.today().map((r) => `${describeWhen(r.at).split(' ')[0]} ${r.text}`)
       : []
     const todos = TODO ? TODO.open().slice(0, 5) : []
-    socket.send(JSON.stringify({ type: 'briefing', text: briefingPrompt({ city, reminders, todos, lang: LANG }) }))
+    socket.send(JSON.stringify({ type: 'briefing', text: briefingPrompt({ city, reminders, todos, calendar: ACCOUNT_CONNECTORS, lang: LANG }) }))
   }
 
   // Answer the HUD straight away rather than making it wait for the agent's
@@ -1531,7 +1656,12 @@ wss.on('connection', (socket) => {
    * in the tool list unless JARVIS_ALLOW_WRITES is set.
    */
   const approved = new Map()
+  /** The request whose pilot actions the user has already said yes to. */
+  let pilotApprovedFor = null
   const approvedRecently = (name) => {
+    if (name.startsWith('mcp__jarvis_pilot__') && pilotApprovedFor !== null && pilotApprovedFor === answering) {
+      return true
+    }
     const t = approved.get(name)
     return t != null && Date.now() - t < 60_000
   }
@@ -1546,15 +1676,28 @@ wss.on('connection', (socket) => {
       roots: TOOL_ROOTS,
     })
     if (!withWrites.allow) return verdict
+    // Pilot mode: one yes covers the rest of that request's clicks and keys.
+    const pilot = name.startsWith('mcp__jarvis_pilot__')
+    if (pilot && pilotApprovedFor !== null && pilotApprovedFor === answering) {
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }
+    }
     let answer
     try {
-      answer = await ask('confirm', { tool: name, detail: describeCall(input.tool_input) }, 65_000)
+      answer = await ask(
+        'confirm',
+        {
+          tool: pilot ? 'pilot mode: control this PC for this request' : name,
+          detail: describeCall(input.tool_input),
+        },
+        65_000,
+      )
     } catch {
       answer = { ok: false }
     }
     if (answer?.ok === true) {
       console.log(`[jarvis] tool ${name} -> allowed by the user`)
       approved.set(name, Date.now())
+      if (pilot) pilotApprovedFor = answering
       lastActivity = Date.now()
       return {
         hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' },
@@ -1690,6 +1833,8 @@ wss.on('connection', (socket) => {
         ...(PC ? { jarvis_pc: pcServer() } : {}),
         // A picture of the screen, when asked. Windows only.
         ...(SCREEN ? { jarvis_screen: screenServer() } : {}),
+        // Working the user's Windows apps. Windows only.
+        ...(PILOT ? { jarvis_pilot: pilotServer() } : {}),
         // The to-do list, in ~/.jarvis/todo.md.
         ...(TODO ? { jarvis_todo: todoServer(TODO) } : {}),
       },

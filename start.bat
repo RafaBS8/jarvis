@@ -80,6 +80,14 @@ rem set JARVIS_ECHO_GUARD=1
 rem Jarvis downloads the latest version each time he starts. Turn off with:
 rem set JARVIS_AUTO_UPDATE=0
 
+rem Gmail, Calendar and Drive: link them in claude.ai first, then:
+rem set JARVIS_ACCOUNT_CONNECTORS=1
+
+rem Telegram (talk to Jarvis from your phone): your bot's token from
+rem @BotFather, and your chat id (the bot tells you when you message it):
+rem set JARVIS_TELEGRAM_TOKEN=
+rem set JARVIS_TELEGRAM_CHAT=
+
 rem Most settings can also be changed inside Jarvis: press O.
 
 rem How many steps Jarvis may take on one question (default 60):

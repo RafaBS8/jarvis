@@ -29,3 +29,12 @@ test("Jarvis's own reminder, PC and to-do tools are never held back", () => {
     assert.equal(decideTool(name, false), true, name)
   }
 })
+
+test('pilot mode reads freely but needs a yes (or write access) to act', () => {
+  assert.equal(decideTool('mcp__jarvis_pilot__pilot_read', false), true)
+  assert.equal(decideTool('mcp__jarvis_pilot__pilot_windows', false), true)
+  assert.equal(decideTool('mcp__jarvis_pilot__pilot_click', false), false)
+  assert.equal(decideTool('mcp__jarvis_pilot__pilot_type', false), false)
+  assert.equal(decideTool('mcp__jarvis_pilot__pilot_click', true), true)
+  assert.equal(decideTool('mcp__jarvis_screen__look_at_screen', false), true)
+})

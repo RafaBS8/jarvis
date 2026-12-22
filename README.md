@@ -268,6 +268,20 @@ chose.
   desktop (`launcher/jarvis.ico`). Delete it and it is not made again.
 - **Updates itself.** Each start runs `git pull --ff-only` first, which never
   touches local changes. `JARVIS_AUTO_UPDATE=0` turns it off.
+- **Pilot mode (Windows).** "Open the calculator and add 12 and 30", "in
+  Spotify, play my playlist". He reads the front window's controls by name
+  (Windows UI Automation) and clicks and types by name; the first action of a
+  request asks you once, Escape stops him, and he never types into password
+  fields. `JARVIS_DISABLE=pilot` removes it.
+- **Gmail, Calendar, Drive.** Link them in claude.ai (Settings → Connectors),
+  then turn on "Gmail, Calendar, Drive" in settings (O) or set
+  `JARVIS_ACCOUNT_CONNECTORS=1`. Reading is free; sending or creating asks
+  first. With it on, the briefing includes today's first events.
+- **Telegram.** Talk to him from your phone, and get reminders there. Make a bot
+  with @BotFather, put its token in settings (O), restart, message the bot: it
+  replies with your chat id; put that in settings and restart. It answers only
+  that chat. From the phone he can read, search, remember, set reminders and
+  use the PC keys, but nothing that needs a yes.
 - **Updates install themselves.** `npm start` runs `npm install` when an update
   changed the packages.
 
