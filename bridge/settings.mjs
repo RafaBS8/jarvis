@@ -113,7 +113,7 @@ if ($env:JARVIS_LNK_ON -eq '0') { if (Test-Path $lnk) { Remove-Item $lnk -Force 
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $s.TargetPath = Join-Path $env:JARVIS_HOME 'start.bat'
 $s.WorkingDirectory = $env:JARVIS_HOME
-$ico = Join-Path $env:JARVIS_HOME 'launcher\\jarvis-core.ico'
+$ico = Join-Path $env:JARVIS_HOME 'launcher\\jarvis-night.ico'
 if (Test-Path $ico) { $s.IconLocation = $ico }
 $s.Description = 'J.A.R.V.I.S.'
 $s.WindowStyle = 7
