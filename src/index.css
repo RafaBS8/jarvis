@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600&family=Bebas+Neue&display=swap');
+/* The same two families ORÁCULO uses: Chakra Petch for titles, Barlow for text.
+   Served from public/fonts, so they load without the internet. */
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('/fonts/barlow-latin-400-normal.woff2') format('woff2') }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('/fonts/barlow-latin-600-normal.woff2') format('woff2') }
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; font-display: swap; src: url('/fonts/chakra-petch-latin-600-normal.woff2') format('woff2') }
+@font-face { font-family: 'Chakra Petch'; font-weight: 700; font-display: swap; src: url('/fonts/chakra-petch-latin-700-normal.woff2') format('woff2') }
 
 :root {
   /* The interface colour. `--accent` is re-declared per phase and per panel;
@@ -11,10 +16,10 @@
      a rainy skyline, a spotlight in the clouds and a signal-gold glow. The
      look is set by these values, the phase colours in src/store.ts
      (phaseColor), and the backdrop further down (.gotham-sky). */
-  --font-ui: 'Oswald', 'Arial Narrow', sans-serif;
-  --font-mono: 'Oswald', 'Arial Narrow', sans-serif;
-  --font-big: 'Bebas Neue', 'Oswald', sans-serif;
-  --font-brand: 'Bebas Neue', 'Oswald', sans-serif;
+  --font-ui: 'Barlow', system-ui, sans-serif;
+  --font-mono: 'Barlow', system-ui, sans-serif;
+  --font-big: 'Chakra Petch', 'Barlow', sans-serif;
+  --font-brand: 'Chakra Petch', 'Barlow', sans-serif;
   --text: #e6e4de;
   --logo: #e6e4de;
   --logo-shadow: transparent;
@@ -166,8 +171,8 @@ body.gotham-speaking .night { opacity: 1 }
 .brand-mark {
   display: block;
   font-family: var(--font-brand);
-  font-size: 40px;
-  font-weight: 400;
+  font-size: 32px;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.3em;
   color: var(--logo);
@@ -382,7 +387,7 @@ body.gotham-speaking .night { opacity: 1 }
   left: 50%;
   bottom: 88px;
   transform: translateX(-50%);
-  font-family: var(--font-big);
+  font-family: var(--font-ui);
   font-size: 16px;
   line-height: 1.8;
   text-transform: none;
@@ -790,7 +795,7 @@ kbd {
 .hud-metric {
   display: block;
   font-family: var(--font-big);
-  font-size: 40px;
+  font-size: 32px;
   line-height: 1;
   color: var(--text);
   text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 65%, transparent);
@@ -909,7 +914,7 @@ kbd {
 
 .ignition-word {
   font-family: var(--font-big);
-  font-size: 64px;
+  font-size: 50px;
   line-height: 1;
   letter-spacing: 0.3em;
   text-indent: 0.3em; /* balance the trailing letter-space */
@@ -1079,7 +1084,7 @@ kbd {
 }
 .jb-power {
   font-family: var(--font-big);
-  font-size: 72px;
+  font-size: 56px;
   line-height: 1;
   margin-top: 8px;
   color: #f2f2f2;
@@ -1120,7 +1125,7 @@ kbd {
 .jb-logo {
   position: relative;
   font-family: var(--font-brand);
-  font-size: clamp(44px, 6.5vw, 92px);
+  font-size: clamp(34px, 5vw, 72px);
   line-height: 1;
   letter-spacing: 0.28em;
   text-indent: 0.28em;
@@ -2229,7 +2234,7 @@ kbd {
 }
 .confirm-title {
   font-family: var(--font-big);
-  font-size: 22px;
+  font-size: 18px;
   letter-spacing: 0.12em;
   color: var(--gold);
 }
@@ -2336,7 +2341,7 @@ kbd {
 }
 .settings-title {
   font-family: var(--font-big);
-  font-size: 22px;
+  font-size: 18px;
   letter-spacing: 0.12em;
   color: var(--gold);
   margin-bottom: 10px;
