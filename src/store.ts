@@ -451,14 +451,14 @@ export const useStore = create<State>((set) => ({
 export const phaseColor: Record<Phase, string> = {
   // Gotham palette: noir silver and white at rest, cold grey while thinking,
   // and signal gold while speaking, when the backdrop turns to Gotham Night.
-  offline: '#333333',
-  boot: '#ffffff',
-  dormant: '#cfcfcf',
-  waking: '#ffffff',
-  listening: '#ffffff',
+  offline: '#2e2e33',
+  boot: '#e6e4de',
+  dormant: '#c9c8c4',
+  waking: '#e6e4de',
+  listening: '#e6e4de',
   thinking: '#8a8a8a',
   tooling: '#bdbdbd',
-  speaking: '#f2b630',
+  speaking: '#d99e14',
 }
 
 /**
