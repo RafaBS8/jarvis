@@ -266,7 +266,7 @@ chose.
   `~/.jarvis/settings.json` (it wins over start.bat), plus Start with Windows.
   "Save and restart" restarts both halves and reloads the page.
 - **Desktop icon.** The first `npm start` on Windows puts a Jarvis icon on the
-  desktop (`launcher/jarvis.ico`). Delete it and it is not made again.
+  desktop (`launcher/jarvis-core.ico`). Delete it and it is not made again.
 - **Updates itself.** Each start runs `git pull --ff-only` first, which never
   touches local changes. `JARVIS_AUTO_UPDATE=0` turns it off.
 - **Pilot mode (Windows).** "Open the calculator and add 12 and 30", "in
