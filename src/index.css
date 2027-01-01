@@ -2388,6 +2388,27 @@ kbd {
   border-color: var(--gold);
   color: var(--gold);
 }
+.settings-phone {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.settings-phone p {
+  margin: 0;
+}
+.settings-phone b {
+  color: var(--gold);
+  user-select: text;
+}
+.settings-phone button {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid #555;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
 .settings-note {
   margin-top: 10px;
   font-size: 12px;

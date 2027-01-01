@@ -53,6 +53,12 @@ const FIELDS: Field[] = [
     label: t('Gmail, Calendar, Drive (link them in claude.ai first)', 'Gmail, Calendar, Drive (antes vincúlelos en claude.ai)'),
     options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]],
   },
+  {
+    key: 'phone',
+    def: '0',
+    label: t('Phone beside the PC (home Wi-Fi only)', 'Móvil junto al PC (solo en el Wi-Fi de casa)'),
+    options: [['0', t('Off', 'No')], ['1', t('On', 'Sí')]],
+  },
   { key: 'telegramToken', label: t('Telegram bot token (from @BotFather)', 'Token del bot de Telegram (de @BotFather)'), kind: 'secret' },
   { key: 'telegramChat', label: t('Telegram chat id (the bot tells you)', 'Chat de Telegram (se lo dice el bot)'), kind: 'text' },
 ]
@@ -113,6 +119,37 @@ export function Settings() {
         <div className="settings-note">{note || t('Loading…', 'Cargando…')}</div>
       ) : (
         <>
+          {frame.phone && (
+            <div className="settings-phone">
+              <p>
+                {t('On your phone, open ', 'En el móvil, abra ')}
+                <b>{frame.phone.addresses[0] ?? t('(no network found)', '(no hay red)')}</b>
+                {t(' to get the app. Pairing code: ', ' para descargar la app. Código para vincular: ')}
+                <b>{frame.phone.code.replace(/(...)/, '$1 ')}</b>
+              </p>
+              {frame.phone.addresses.length > 1 && (
+                <p>
+                  {t('If that does not load: ', 'Si no carga: ')}
+                  {frame.phone.addresses.slice(1).join(' · ')}
+                </p>
+              )}
+              {frame.phone.paired > 0 && (
+                <p>
+                  {t('Paired phones: ', 'Móviles vinculados: ')}
+                  {frame.phone.paired}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void sendFrame({ type: 'phones_forget' })
+                      void sendFrame({ type: 'settings_get' })
+                    }}
+                  >
+                    {t('Unpair all', 'Desvincular todos')}
+                  </button>
+                </p>
+              )}
+            </div>
+          )}
           <div className="settings-grid">
             {FIELDS.map((f) => (
               <label key={f.key} className="settings-row">
