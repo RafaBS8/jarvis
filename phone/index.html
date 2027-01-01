@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#030507" />
+    <title>Jarvis</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/phone.css" />
+  </head>
+  <body data-view="boot">
+    <main id="app">
+      <section id="board" aria-label="PC">
+        <header>
+          <div>
+            <time id="clock">--:--</time>
+            <p id="date"></p>
+          </div>
+          <div class="status">
+            <p id="pc"></p>
+            <p id="hint"></p>
+          </div>
+        </header>
+        <div id="tiles"></div>
+        <footer id="strip"></footer>
+      </section>
+
+      <section id="talk" aria-live="polite">
+        <svg id="rings" viewBox="-200 -200 400 400" aria-hidden="true">
+          <circle class="r1" r="186" />
+          <circle class="ticks" r="174" />
+          <circle class="arc a1" r="146" pathLength="100" />
+          <circle class="arc a2" r="122" pathLength="100" />
+          <circle class="core" r="84" />
+        </svg>
+        <div class="words">
+          <p id="state"></p>
+          <p id="you"></p>
+          <p id="him"></p>
+        </div>
+      </section>
+
+      <section id="pair">
+        <h1>J.A.R.V.I.S.</h1>
+        <p id="pair-text"></p>
+        <form id="pair-form">
+          <input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000000" />
+          <button id="pair-button"></button>
+        </form>
+        <p id="pair-error" role="alert"></p>
+      </section>
+
+      <section id="install">
+        <h1>J.A.R.V.I.S.</h1>
+        <p id="install-text"></p>
+        <a class="button" href="/jarvis.apk" download="jarvis.apk" id="install-link"></a>
+        <p id="install-note"></p>
+      </section>
+    </main>
+    <script type="module" src="/phone.js"></script>
+  </body>
+</html>

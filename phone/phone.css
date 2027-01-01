@@ -1,0 +1,121 @@
+/* The phone beside the computer. Same colours and fonts as Jarvis himself. */
+@font-face { font-family: 'Barlow'; font-weight: 400; src: url('/fonts/barlow-latin-400-normal.woff2') format('woff2') }
+@font-face { font-family: 'Barlow'; font-weight: 600; src: url('/fonts/barlow-latin-600-normal.woff2') format('woff2') }
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url('/fonts/chakra-petch-latin-600-normal.woff2') format('woff2') }
+
+:root {
+  --bg: #030507;
+  --panel: #0a0e12;
+  --line: #1b222a;
+  --text: #dfe3e5;
+  --dim: #8b949c;
+  --gold: #c0851f;
+  --gold-bright: #e0a63c;
+  --alert: #e5604d;
+  color-scheme: dark;
+  font-family: 'Barlow', system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; user-select: none }
+h1, #clock, .value, .name, #him { font-family: 'Chakra Petch', 'Barlow', sans-serif; font-weight: 600 }
+
+/* Nudged a few pixels every minute by phone.js: an OLED screen showing the
+   same thing all day keeps a ghost of it otherwise. */
+#app {
+  height: 100%;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  transition: transform 2s;
+}
+section { display: none; height: 100% }
+body[data-view='board'] #board { display: flex }
+body[data-view='talk'] #talk { display: flex }
+body[data-view='pair'] #pair,
+body[data-view='install'] #install { display: flex }
+
+/* ------------------------------------------------ the computer's readings */
+#board { flex-direction: column; gap: 12px }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px }
+#clock { display: block; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums }
+#date { color: var(--dim); font-size: 15px; margin-top: 4px }
+#date::first-letter { text-transform: uppercase }
+.status { text-align: right; font-size: 15px }
+#pc { font-weight: 600 }
+#pc::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--gold-bright); margin-right: 8px;
+}
+body.offline #pc::before { background: none; border: 1.5px solid var(--dim) }
+#hint { color: var(--dim); margin-top: 4px }
+
+#tiles { flex: 1; min-height: 0; display: grid; gap: 12px; grid-auto-flow: column; grid-auto-columns: 1fr }
+.tile {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 0;
+}
+.name { font-size: 15px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px }
+.flag { color: var(--alert); display: none }
+.tile.high .flag { display: inline }
+.value { font-size: 50px; line-height: 1.1; font-variant-numeric: tabular-nums }
+.value small { font-size: 22px; color: var(--dim); margin-left: 3px }
+.detail { font-size: 15px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 20px }
+.tile svg { flex: 1; min-height: 0; width: calc(100% + 28px); margin: 6px -14px 0; display: block }
+.fill { fill: var(--gold); opacity: 0.16 }
+.curve { fill: none; stroke: var(--gold-bright); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke }
+.half { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke }
+
+#strip { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: var(--dim) }
+#strip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums }
+.disk { display: flex; align-items: center; gap: 8px }
+.bar { width: 64px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px }
+body.offline #tiles, body.offline #strip { opacity: 0.25 }
+
+@media (orientation: portrait) {
+  #tiles { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: 1fr }
+  #clock { font-size: 56px }
+}
+
+/* ------------------------------------------------------ talking to Jarvis */
+#talk { align-items: center; gap: 5vw }
+#rings { flex: none; height: min(78vh, 42vw); aspect-ratio: 1; fill: none; stroke: var(--gold); overflow: visible }
+.r1 { stroke-width: 1; opacity: 0.5 }
+.ticks { stroke-width: 9; stroke-dasharray: 1.5 16.72; opacity: 0.45 }
+.arc { stroke-width: 5; transform-origin: 0 0 }
+.a1 { stroke-dasharray: 30 20; stroke: var(--gold-bright); animation: turn 14s linear infinite }
+.a2 { stroke-dasharray: 12 8 40 40; stroke-width: 3; animation: turn 9s linear infinite reverse }
+.core { stroke-width: 2; fill: var(--gold); fill-opacity: 0.08; transform-origin: 0 0 }
+@keyframes turn { to { transform: rotate(360deg) } }
+@keyframes beat { 50% { transform: scale(1.1); fill-opacity: 0.3 } }
+body[data-phase='listening'] .core { animation: beat 1.4s ease-in-out infinite }
+body[data-phase='thinking'] .a1 { animation-duration: 3s }
+body[data-phase='thinking'] .a2 { animation-duration: 2s }
+body[data-phase='speaking'] .core { animation: beat 0.7s ease-in-out infinite }
+.words { flex: 1; min-width: 0; max-height: 100%; display: flex; flex-direction: column; gap: 10px }
+#state { color: var(--gold-bright); font-size: 16px; font-weight: 600 }
+#you { color: var(--dim); font-size: 20px }
+#him { font-size: 26px; line-height: 1.3; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end }
+@media (orientation: portrait) {
+  #talk { flex-direction: column; justify-content: center; text-align: center; gap: 36px }
+  #rings { height: auto; width: 62vw }
+  .words { flex: 0 1 auto; width: 100% }
+}
+@media (prefers-reduced-motion: reduce) { #rings * { animation: none !important } }
+
+/* -------------------------------------------------- first time: app, code */
+#pair, #install { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px }
+#pair p, #install p { max-width: 34em; line-height: 1.45 }
+h1 { font-size: 30px; color: var(--gold-bright) }
+form { display: flex; gap: 10px }
+input {
+  width: 7.2em; font: 600 28px 'Chakra Petch', sans-serif; text-align: center; letter-spacing: 3px;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+}
+input:focus { outline: 2px solid var(--gold); border-color: transparent }
+button, .button {
+  font: 600 18px 'Barlow', sans-serif; color: #140d02; background: var(--gold-bright); text-decoration: none;
+  border: 0; border-radius: 8px; padding: 12px 22px;
+}
+#pair-error { color: var(--alert); min-height: 1.4em }
+#install-note { color: var(--dim) }

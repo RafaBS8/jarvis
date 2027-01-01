@@ -88,6 +88,10 @@ rem @BotFather, and your chat id (the bot tells you when you message it):
 rem set JARVIS_TELEGRAM_TOKEN=
 rem set JARVIS_TELEGRAM_CHAT=
 
+rem A phone beside the PC (Jarvis by voice, and how the PC is doing). Lets
+rem phones on your Wi-Fi pair with Jarvis, so only on a network you trust:
+rem set JARVIS_PHONE=1
+
 rem Most settings can also be changed inside Jarvis: press O.
 
 rem How many steps Jarvis may take on one question (default 60):

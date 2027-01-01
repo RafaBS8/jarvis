@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="searching">Buscando a Jarvis en la red Wi-Fi…</string>
+    <string name="help">Enciende el ordenador, abre Jarvis y activa «Móvil» en los ajustes (tecla O). Si no aparece solo, escribe aquí la dirección que sale allí.</string>
+    <string name="connect">Conectar</string>
+</resources>

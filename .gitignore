@@ -33,3 +33,7 @@ jarvis-log.txt
 .agents/
 .claude/skills/
 skills-lock.json
+
+# The Android signing key: never in the repository.
+*.keystore
+*.idsig

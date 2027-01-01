@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="searching">Looking for Jarvis on the Wi-Fi…</string>
+    <string name="help">Turn the computer on, open Jarvis and switch on "Phone" in settings (press O). If it does not show up by itself, type the address shown there.</string>
+    <string name="connect">Connect</string>
+</resources>

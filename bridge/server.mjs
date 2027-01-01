@@ -43,7 +43,8 @@ import { TODO_PROMPT, todoServer, todoStore } from './todo.mjs'
 import { SCREEN_PROMPT, screenServer } from './screen.mjs'
 import { PILOT_PROMPT, pilotServer } from './pilot.mjs'
 import { TELEGRAM_PROMPT, startTelegram } from './telegram.mjs'
-import { currentSettings, startWithWindows, startsWithWindows, writeSettings } from './settings.mjs'
+import { PHONE_PROMPT, startPhone } from './phone.mjs'
+import { SETTINGS_DIR, currentSettings, startWithWindows, startsWithWindows, writeSettings } from './settings.mjs'
 import {
   builtinTools,
   checkToolUse,
@@ -1399,26 +1400,33 @@ async function deliverReminder(r) {
   const phoned = TELEGRAM
     ? await TELEGRAM.notify(`⏰ ${LANG === 'es' ? 'Recordatorio' : 'Reminder'}: ${r.text}`)
     : false
+  const beside = PHONE?.notify(`${LANG === 'es' ? 'Recordatorio' : 'Reminder'}: ${r.text}`) ?? false
   console.log(
-    `[jarvis] reminder due: "${r.text}" -> ${reached ? 'page' : 'no page'}${shown ? ' + notification' : ''}${phoned ? ' + telegram' : ''}`,
+    `[jarvis] reminder due: "${r.text}" -> ${reached ? 'page' : 'no page'}${shown ? ' + notification' : ''}${phoned ? ' + telegram' : ''}${beside ? ' + phone' : ''}`,
   )
-  return reached || shown || phoned
+  return reached || shown || phoned || beside
 }
 /**
- * Telegram: Jarvis on the phone. A separate agent session of its own, made on
- * the first message, with what makes sense away from the screen: memory,
- * reminders, the to-do list, the PC keys, search and the MCP servers. No
- * blades, interface, camera, screen or pilot. Nothing that changes things
- * unless JARVIS_ALLOW_WRITES is set: there is no card to say yes on.
+ * Jarvis away from the page: Telegram, and the phone beside the computer. Each
+ * gets an agent session of its own, made on the first message, with what makes
+ * sense without the interface: memory, reminders, the to-do list, the PC keys,
+ * search and the MCP servers. No blades, interface, camera, screen or pilot.
+ * Nothing that changes things unless JARVIS_ALLOW_WRITES is set: there is no
+ * card to say yes on.
  */
 const TELEGRAM_TOKEN = process.env.JARVIS_TELEGRAM_TOKEN?.trim() || ''
 const TELEGRAM_CHAT = process.env.JARVIS_TELEGRAM_CHAT?.trim() || ''
 
-function telegramBrain() {
+function remoteBrain({ name, prompt: placePrompt, record = false }) {
   const inbox = []
   let deliver = null
   let waiting = null
+  let onDelta = null
+  let asked = ''
+  let spoke = false
   let session = null
+  let currentModel = MODEL
+  let currentEffort = EFFORT
 
   async function* messages() {
     for (;;) {
@@ -1439,7 +1447,7 @@ function telegramBrain() {
         ACCOUNT_CONNECTORS ? PROMPT_ACCOUNT : '',
         PROMPT_TOOLS,
         '\n\n',
-        TELEGRAM_PROMPT,
+        placePrompt,
       ].join('') + (MEMORY ? `\n\n${MEMORY.promptSection()}` : '')
     session = query({
       prompt: messages(),
@@ -1462,26 +1470,44 @@ function telegramBrain() {
         maxTurns: MAX_TURNS,
         persistSession: false,
         permissionMode: 'default',
-        canUseTool: async (name) =>
-          decideTool(name)
+        includePartialMessages: true,
+        canUseTool: async (tool) =>
+          decideTool(tool)
             ? { behavior: 'allow' }
             : {
                 behavior: 'deny',
-                message: 'Blocked: actions that change things cannot be approved from Telegram. Tell the user to ask at the computer.',
+                message: `Blocked: actions that change things cannot be approved from ${name}. Tell the user to ask at the computer.`,
               },
       },
     })
     ;(async () => {
       try {
         for await (const msg of session) {
+          if (msg.type === 'stream_event') {
+            const ev = msg.event
+            // Words either side of a tool call are separate sentences.
+            if (ev?.type === 'content_block_start' && ev.content_block?.type === 'text' && spoke) onDelta?.('\n')
+            if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) {
+              spoke = true
+              onDelta?.(ev.delta.text)
+            }
+          }
           if (msg.type === 'result') {
+            if (record && MEMORY && asked && msg.subtype === 'success' && msg.result) {
+              try {
+                MEMORY.record(asked, msg.result)
+              } catch (err) {
+                console.error('[jarvis] could not save the conversation:', err?.message ?? err)
+              }
+            }
             const done = waiting
             waiting = null
+            onDelta = null
             done?.(msg.subtype === 'success' ? (msg.result ?? '') : RESULT_FAILURES[msg.subtype] ?? RESULT_FAILURES.default)
           }
         }
       } catch (err) {
-        console.error('[jarvis] telegram session ended:', err?.message ?? err)
+        console.error(`[jarvis] ${name} session ended:`, err?.message ?? err)
       }
       // Ended: the next message starts a fresh one.
       session = null
@@ -1490,22 +1516,89 @@ function telegramBrain() {
     })()
   }
 
-  return (text) =>
-    new Promise((resolve) => {
-      if (!session) start()
+  /** Same choice the page makes: small talk quick and light, work on MODEL. */
+  const tune = async (text) => {
+    const effort = effortFor(text)
+    const model = QUICK_MODEL && effort === 'low' && EFFORT !== 'low' ? QUICK_MODEL : MODEL
+    const soon = (job) => Promise.race([job, new Promise((resolve) => setTimeout(resolve, 400))])
+    try {
+      if (model !== currentModel) {
+        await soon(session.setModel(model))
+        currentModel = model
+      }
+      if (effort !== currentEffort) {
+        await soon(session.applyFlagSettings({ effortLevel: effort }))
+        currentEffort = effort
+      }
+    } catch (err) {
+      console.error('[jarvis] could not change model or effort:', err?.message ?? err)
+    }
+  }
+
+  const answer = async (text, hear) => {
+    if (INSTANT) {
+      const instant = matchInstant(text)
+      if (instant && (PC || instant.kind === 'time' || instant.kind === 'date')) {
+        const line = await runInstant(instant, { lang: LANG }).catch(() => null)
+        if (line) {
+          hear?.(line)
+          return line
+        }
+      }
+    }
+    if (!session) {
+      currentModel = MODEL
+      currentEffort = EFFORT
+      start()
+    }
+    await tune(text)
+    return new Promise((resolve) => {
       waiting = resolve
+      onDelta = hear ?? null
+      asked = text
+      spoke = false
       if (deliver) {
         const d = deliver
         deliver = null
         d(text)
       } else inbox.push(text)
     })
+  }
+
+  let queue = Promise.resolve()
+  return {
+    /** One question at a time, in order. `hear` gets the words as they come. */
+    ask(text, hear) {
+      const turn = queue.then(() => answer(text, hear))
+      queue = turn.catch(() => {})
+      return turn
+    },
+    /** Gives up on the answer under way. */
+    stop() {
+      if (waiting) void session?.interrupt().catch(() => {})
+    },
+  }
 }
 
 const TELEGRAM =
   TELEGRAM_TOKEN && !DISABLED.has('telegram')
-    ? startTelegram({ token: TELEGRAM_TOKEN, chatId: TELEGRAM_CHAT, ask: telegramBrain(), lang: LANG })
+    ? startTelegram({ token: TELEGRAM_TOKEN, chatId: TELEGRAM_CHAT, ask: remoteBrain({ name: 'Telegram', prompt: TELEGRAM_PROMPT }).ask, lang: LANG })
     : null
+
+/** The phone beside the computer. Off unless JARVIS_PHONE=1: see phone.mjs. */
+const PHONE = process.env.JARVIS_PHONE?.trim() === '1' && !DISABLED.has('phone')
+  ? await startPhone({
+      dir: SETTINGS_DIR,
+      ...remoteBrain({ name: 'the phone', prompt: PHONE_PROMPT, record: true }),
+      speech: (text) =>
+        fetch(`http://127.0.0.1:${PORT}/tts`, {
+          method: 'POST',
+          body: JSON.stringify({ text }),
+          signal: AbortSignal.timeout(20_000),
+        }),
+      lang: LANG,
+    })
+  : null
 
 const REMINDER_CLOCK = REMINDERS ? startReminderClock(REMINDERS, deliverReminder) : null
 if (REMINDERS) {
@@ -2187,7 +2280,12 @@ wss.on('connection', (socket) => {
         windows: IS_WINDOWS,
         canRestart: process.env.JARVIS_LAUNCHER === '1',
         saved,
+        phone: PHONE?.info() ?? null,
       })
+    }
+    if (msg.type === 'phones_forget' && PHONE) {
+      PHONE.forgetAll()
+      console.log('[jarvis] phone: every phone was unpaired')
     }
     if (msg.type === 'restart' && process.env.JARVIS_LAUNCHER === '1') {
       console.log('[jarvis] restarting with the new settings')

@@ -41,6 +41,7 @@ type Frame = {
   windows?: boolean
   canRestart?: boolean
   saved?: boolean
+  phone?: PhoneInfo | null
   tool?: string
   detail?: string
   servers?: Array<string | { name?: string }>
@@ -140,8 +141,12 @@ export function watchConfirm(fn: (req: ConfirmRequest) => Promise<boolean>) {
   onConfirm = fn
 }
 
+/** How to pair the phone beside the computer; null while that is off. */
+export type PhoneInfo = { addresses: string[]; code: string; paired: number; connected: number }
+
 /** The settings screen's view of ~/.jarvis/settings.json. */
 export type SettingsFrame = {
+  phone: PhoneInfo | null
   values: Record<string, string>
   startup: boolean
   windows: boolean
@@ -280,6 +285,7 @@ function dispatch(ws: WebSocket) {
         windows: msg.windows === true,
         canRestart: msg.canRestart === true,
         saved: msg.saved !== false,
+        phone: msg.phone ?? null,
       })
     } else if (msg.type === 'log' && Array.isArray(msg.lines)) {
       onLog?.(msg.lines)

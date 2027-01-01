@@ -285,6 +285,19 @@ chose.
   replies with your chat id; put that in settings and restart. It answers only
   that chat. From the phone he can read, search, remember, set reminders and
   use the PC keys, but nothing that needs a yes.
+- **A phone beside the computer.** An old Android phone (8 or later) shows how
+  the computer is doing, and answers to "Jarvis", "Hey Jarvis" or "Oye Jarvis".
+  1. In settings (O), turn on "Phone beside the PC", then save and restart.
+     If Windows asks, let Node.js use private networks.
+  2. Settings now shows an address and a code. Open the address in the phone's
+     browser, install the app, open it, and type the code.
+
+  Off by default (`JARVIS_PHONE=1`), and only for a network you trust: it opens
+  port 8790 to the local network, paired phones only, without encryption. From
+  the phone he can do what he can from Telegram, nothing that needs a yes.
+  While it waits for his name, sound is checked on the phone and not sent
+  anywhere; the question itself goes through Google's speech recognition. See
+  `bridge/phone.mjs`, `phone/` (the page) and `android/` (the app).
 - **Updates install themselves.** `npm start` runs `npm install` when an update
   changed the packages.
 
